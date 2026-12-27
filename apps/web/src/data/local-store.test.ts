@@ -146,3 +146,29 @@ it('adds the same starter catalogue on every device, and only once', async () =>
   expect((await german.db.exercises.get(first?.id ?? ''))?.fields.name).toBe('Mine');
   expect(await german.db.exercises.count()).toBe(await english.db.exercises.count());
 });
+
+it('adds later starter categories to existing profiles once', async () => {
+  const profileId = crypto.randomUUID();
+  const older = async (...own: string[]) => {
+    const device = new LocalStore(crypto.randomUUID());
+    await device.write([
+      change('exercises', crypto.randomUUID(), { name: 'Mine', deletedAt: null }),
+      ...own.map((name) => change('categories', crypto.randomUUID(), { name, deletedAt: null })),
+    ]);
+    await seedCatalogue(device, profileId, 'de');
+    return device;
+  };
+  const names = async (device: LocalStore) =>
+    (await device.db.categories.toArray())
+      .filter((row) => row.fields.deletedAt === null)
+      .map((row) => row.fields.name);
+
+  const device = await older('Brust');
+  expect((await names(device)).toSorted()).toEqual(['Brust', 'Stabilität']);
+  expect(await names(await older('stabilität '))).toEqual(['stabilität ']);
+
+  const added = await device.db.categories.filter((r) => r.fields.name === 'Stabilität').first();
+  await device.update('categories', added?.id ?? '', { deletedAt: '2026-12-27T15:00:00.000Z' });
+  await seedCatalogue(device, profileId, 'de');
+  expect(await names(device)).toEqual(['Brust']);
+});

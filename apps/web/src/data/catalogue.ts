@@ -139,14 +139,41 @@ const catalogue: { key: string; en: string; de: string; exercises: Entry[] }[] =
       ['chest-stretch', 'hold', 'Chest stretch', 'Brust dehnen'],
     ],
   },
+  { key: 'stability', en: 'Stability', de: 'Stabilität', exercises: [] },
 ];
 
 /** The languages differ in the counter, so two devices with different languages still agree. */
 const clocks = { en: '000000000000000-0000-00000000', de: '000000000000000-0001-00000000' };
 
+/** Categories that came later, so profiles from before do not have them yet. */
+const addedLater = ['stability'];
+
+async function addLaterCategories(store: LocalStore, profileId: string, language: 'de' | 'en') {
+  for (const category of catalogue.filter(({ key }) => addedLater.includes(key))) {
+    const id = await derivedId(profileId, `category/${category.key}`);
+    // Deleted rows are still stored, so a category somebody deleted does not come back.
+    if (await store.db.categories.get(id)) continue;
+    const names = [category.en, category.de].map((name) => name.toLowerCase());
+    const own = await store.db.categories
+      .filter(
+        ({ fields }) =>
+          fields.deletedAt === null && names.includes(fields.name.trim().toLowerCase()),
+      )
+      .count();
+    if (own > 0) continue;
+    await store.addMissing(
+      [change('categories', id, { name: category[language], deletedAt: null })],
+      clocks[language],
+    );
+  }
+}
+
 /** Adds the starter exercises if the profile never had any. */
 export async function seedCatalogue(store: LocalStore, profileId: string, language: 'de' | 'en') {
-  if ((await store.db.exercises.count()) > 0) return;
+  if ((await store.db.exercises.count()) > 0) {
+    await addLaterCategories(store, profileId, language);
+    return;
+  }
   // The ids are worked out first, because a database transaction cannot wait for the hashes.
   const groups = await Promise.all(
     catalogue.map(async (category) => {

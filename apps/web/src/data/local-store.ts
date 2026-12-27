@@ -134,6 +134,19 @@ export class LocalStore implements SyncStorage {
     this.onChange();
   }
 
+  /** Adds rows that this device does not have, with a clock that every real change beats. */
+  async addMissing(changes: Change[], clock: string) {
+    await this.transaction(async (meta) => {
+      const missing: Change[] = [];
+      for (const added of changes) {
+        if (!(await this.db.table(added.table).get(added.rowId))) missing.push(added);
+      }
+      if (missing.length > 0) await this.record(missing, clock);
+      return meta;
+    });
+    this.onChange();
+  }
+
   private async record(changes: Change[], clock: string) {
     const mutations = changes.map(({ table, rowId, fields }) => ({
       id: crypto.randomUUID(),
