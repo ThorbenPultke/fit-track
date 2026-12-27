@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/ThorbenPultke/fit-track/compare/v0.9.0...v0.10.0) (2026-12-27)
+
+
+### Features
+
+* upload backups to OneDrive ([#22](https://github.com/ThorbenPultke/fit-track/issues/22)) ([46d9977](https://github.com/ThorbenPultke/fit-track/commit/46d9977b91e83f8055ecad0d15c2d3e306039eed))
+
 ## [0.9.0](https://github.com/ThorbenPultke/fit-track/compare/v0.8.1...v0.9.0) (2026-12-27)
 
 
