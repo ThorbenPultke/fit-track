@@ -109,6 +109,45 @@ describe('exports', () => {
     ]);
   });
 
+  it('reads body weight that RepCount wrote as weight', () => {
+    const file = `Workout Start;Workout End;Exercise;Weight;Reps;Notes;Kcal;Distance;Duration;Category;Name;Bodyweight;Set type
+2026-03-09 18:00;2026-03-09 19:00;"Pull-up";-76;8;"";;;;"Back";"Pull";;"normal"
+2026-03-09 18:00;2026-03-09 19:00;"Band pull-up";-20;8;"";;;;"Back";"Pull";;"normal"
+2026-03-02 18:00;2026-03-02 19:00;"Dips";0;9;"";;;;"Triceps";"Push";;"normal"
+2026-03-02 18:00;2026-03-02 19:00;"Bench";75;5;"";;;;"Chest";"Push";;"normal"
+2026-03-02 18:00;2026-03-02 19:00;"Bench";60;8;"";;;;"Chest";"Push";;"normal"
+2026-03-01 18:00;2026-03-01 19:00;"Dips";75;4;"";;;;"Triceps";"Push";75;"normal"
+2026-03-01 18:00;2026-03-01 19:00;"Running";;;"";;0.5;360;"Cardio";"Push";75;"normal"`;
+    const { mapping, workouts, exercises, bodyWeightSets } = read(file);
+    expect(mapping).toMatchObject({ exercise: 2, workoutName: 10, duration: 8, bodyWeight: 11 });
+    expect(bodyWeightSets).toBe(2);
+    expect(workouts).toMatchObject([
+      {
+        name: 'Push',
+        bodyWeight: 75_000,
+        entries: [
+          { exercise: 'Dips', sets: [{ weight: null, reps: 4 }] },
+          { exercise: 'Running', sets: [{ distance: 500, duration: 360 }] },
+        ],
+      },
+      // The body weight stays until the next one.
+      {
+        bodyWeight: 75_000,
+        entries: [{ sets: [{ weight: null }] }, { sets: [{ weight: 75_000 }, { weight: 60_000 }] }],
+      },
+      { name: 'Pull', bodyWeight: 76_000, entries: [{ sets: [{ weight: null }] }, {}] },
+    ]);
+    const assisted = (all: typeof exercises) =>
+      all.filter((exercise) => exercise.assisted).map(({ name }) => name);
+    expect(assisted(exercises)).toEqual(['Band pull-up']);
+
+    const table = parseCsv(file);
+    const options = { ...detectOptions(table, mapping, 'dmy'), keepBodyWeight: true };
+    const literal = convert(table, mapping, options);
+    expect(literal.workouts[0]?.entries[0]?.sets[0]?.weight).toBe(75_000);
+    expect(assisted(literal.exercises)).toEqual(['Pull-up', 'Band pull-up']);
+  });
+
   it('reads a German file and reports rows it leaves out', () => {
     const { workouts, exercises, problems } =
       read(`Datum;Uhrzeit;Training;Übung;Kategorie;Gewicht (kg);Wdh.;Notiz

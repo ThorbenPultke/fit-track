@@ -31,6 +31,8 @@ export interface ImportOptions {
   dateOrder: DateOrder;
   weightUnit: 'kg' | 'lb';
   distanceUnit: 'km' | 'm' | 'mi';
+  /** Keeps a weight that is only the body weight, instead of reading it as "nothing added". */
+  keepBodyWeight?: boolean;
 }
 
 /** Headings of common apps in English and German, without units and punctuation. */
@@ -129,6 +131,9 @@ export function detectColumns({ header, rows }: CsvTable): ColumnMapping {
       );
     }
   }
+
+  // RepCount calls the workout just "Name", next to "Exercise".
+  if (mapping.exercise !== undefined) assign('workoutName', headings.indexOf('name'));
 
   const values = (index: number | undefined) =>
     index === undefined ? [] : rows.slice(0, 200).map(({ cells }) => cells[index] ?? '');

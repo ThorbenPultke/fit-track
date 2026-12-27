@@ -81,6 +81,9 @@ const en = {
   dateOrderUnclear: 'The dates can be read in two ways. Please check the format.',
   weightUnit: 'Weight unit',
   distanceUnit: 'Distance unit',
+  importBodyWeight: 'Recognise body weight',
+  importBodyWeightHint: (count: number) =>
+    `${count} sets have your body weight as weight. They count as body weight without extra weight.`,
   importExercises: 'Exercises',
   importNewExercise: 'New exercise',
   importPreview: 'Preview',
@@ -393,6 +396,9 @@ const de: Messages = {
   dateOrderUnclear: 'Die Daten lassen sich auf zwei Arten lesen. Bitte prüfe das Format.',
   weightUnit: 'Gewichtseinheit',
   distanceUnit: 'Streckeneinheit',
+  importBodyWeight: 'Körpergewicht erkennen',
+  importBodyWeightHint: (count) =>
+    `Bei ${count} Sätzen steht dein Körpergewicht als Gewicht. Sie zählen als Körpergewicht ohne Zusatzgewicht.`,
   importExercises: 'Übungen',
   importNewExercise: 'Neue Übung',
   importPreview: 'Vorschau',
