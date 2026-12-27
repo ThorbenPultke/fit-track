@@ -1,6 +1,6 @@
 # Fit-Track implementation plan
 
-Status: approved. Milestone 1 is released as 0.1.0; milestone 2 is built, with the test on a real iPhone outstanding. The technical design is in [architecture.md](architecture.md).
+Status: approved. Milestones 1 and 2 are released as 0.2.0. Milestone 3 is built; tracking a real gym session with it is outstanding. The technical design is in [architecture.md](architecture.md).
 
 ## 1. Where the requirements needed a challenge
 
@@ -24,13 +24,13 @@ Retained from RepCount: large titles, grouped rounded cards, a teal accent, the 
 | RepCount today                                     | Fit-Track                                                                               |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | Last values appear in grey and are entered per set | **Tap the set circle to confirm the prefilled values.** This also starts the rest timer |
-| Rest timer in a separate sheet                     | Compact timer bar inside the workout; the full view stays available                     |
+| Rest timer in a separate sheet                     | Compact timer bar on every screen while resting                                         |
 | "+" then choose                                    | "+" opens a sheet with plans, last used first, and "Empty workout": two taps to start   |
 | Small number fields                                | Large keypad with steps such as ±2.5 kg                                                 |
 | Long exercise lists in the diary                   | First few exercises, then "+ 6 more"; tap to open                                       |
 | Long notes always expanded                         | Two lines, tap to expand                                                                |
 | Statistics and records locked                      | All included                                                                            |
-| Delete through menus                               | Swipe or menu, with undo                                                                |
+| Delete through menus                               | Menu, with undo                                                                         |
 
 Targets: repeating last time's set takes **one tap**, starting a planned workout **two**. A running workout survives reloads and stays reachable from every tab.
 
@@ -94,7 +94,7 @@ RepCount's column format is not documented, so the importer uses configurable ma
 ## 5. Assumptions to correct if wrong
 
 - The interface ships in German and English, following the device language.
-- Weights default to kg, and weeks start on Monday.
+- Weights are in kg, and weeks start on Monday. Pounds are not offered yet.
 - Each profile has its own exercises and plans.
 - The recap window is yours (until 1 January); RepCount itself shows it until 15 January.
 - The server is a Linux machine, amd64 or arm64.

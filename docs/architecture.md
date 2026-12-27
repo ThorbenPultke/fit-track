@@ -30,18 +30,18 @@ flowchart LR
 
 ## 2. Decisions
 
-| Area          | Choice                                                   | Why                                                                     |
-| ------------- | -------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Language      | TypeScript (strict), npm workspaces                      | One language and shared code across client and server                   |
-| Runtime       | Node.js 26 LTS                                           | Long support window                                                     |
-| API           | Fastify, Zod schemas, generated OpenAPI                  | Validated input, and a contract any future client can use               |
-| Database      | PostgreSQL, Drizzle ORM and SQL migrations               | Typed queries, reviewable migrations                                    |
-| Web           | React, Vite, Tailwind, Radix primitives, TanStack Router | Accessible components; works unchanged inside Capacitor                 |
-| Local storage | Dexie (IndexedDB) behind a storage interface             | Can be replaced by SQLite in the phone apps                             |
-| Phone apps    | Capacitor                                                | One UI codebase for web, iOS and Android                                |
-| Sync          | Small custom push/pull protocol                          | See section 5                                                           |
-| HTTPS         | Existing nginx reverse proxy                             | Certificates are already managed there; Fit-Track needs none of its own |
-| Releases      | release-please, GHCR images                              | Version and notes come from conventional commits                        |
+| Area          | Choice                                                 | Why                                                                     |
+| ------------- | ------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Language      | TypeScript (strict), npm workspaces                    | One language and shared code across client and server                   |
+| Runtime       | Node.js 26 LTS                                         | Long support window                                                     |
+| API           | Fastify, Zod schemas, generated OpenAPI                | Validated input, and a contract any future client can use               |
+| Database      | PostgreSQL, Drizzle ORM and SQL migrations             | Typed queries, reviewable migrations                                    |
+| Web           | React, Vite, Tailwind, native dialogs, TanStack Router | Accessible without a component library; works in Capacitor              |
+| Local storage | Dexie (IndexedDB) behind a storage interface           | Can be replaced by SQLite in the phone apps                             |
+| Phone apps    | Capacitor                                              | One UI codebase for web, iOS and Android                                |
+| Sync          | Small custom push/pull protocol                        | See section 5                                                           |
+| HTTPS         | Existing nginx reverse proxy                           | Certificates are already managed there; Fit-Track needs none of its own |
+| Releases      | release-please, GHCR images                            | Version and notes come from conventional commits                        |
 
 Considered and rejected:
 
@@ -88,9 +88,9 @@ erDiagram
 - **Plan:** name, note, and where prefilled values come from (latest workout or plan targets). Each plan exercise has a set count, a target such as "8–10 reps", and a note.
 - **Workout:** name, start, end, body weight, note. It is a copy of the plan, so editing a plan never changes history.
 - **Set:** typed value columns, note, kind (warm-up, working, drop) and `completedAt`. Prefilled but unconfirmed sets never count in statistics.
-- **Units:** stored as grams, metres and seconds; shown as kg or lb.
+- **Units:** stored as grams, metres and seconds; shown as kg and km.
 - **Changing an exercise type** hides fields that no longer apply but never deletes recorded values.
-- **Ownership:** exercises belong to a profile. A new profile gets a starter catalogue in its language.
+- **Ownership:** exercises belong to a profile. A profile without exercises gets a starter catalogue in the device's language. Its row ids are derived from the profile, and its clocks are older than any real edit, so several devices can add it without duplicates or overwritten changes.
 
 ## 5. Sync
 
@@ -121,6 +121,7 @@ sequenceDiagram
 | Concurrent writes skipped by the cursor | Revisions come from a per-profile counter locked inside the write transaction                             |
 | One invalid change blocks everything    | It is set aside and shown in the sync status; the rest continues                                          |
 | Old client after a server update        | Requests carry a protocol version; on a mismatch the client keeps its data and asks to update             |
+| New tables after an update              | Older clients ignore them. The update resets the client's cursor once, so it fetches what it missed       |
 | Database restored from backup           | The restore must set a new `server_meta.sync_epoch`; clients then send all their rows again               |
 
 Sync runs after each change, on opening or returning to the app, and on a retry timer. It tests the server itself, since "online" on mobile data does not mean the home server is reachable. The first launch and creating a profile need the server; everything afterwards works offline.
