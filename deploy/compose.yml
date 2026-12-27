@@ -24,7 +24,8 @@ services:
       PGDATABASE: fit_track
       PGUSER: fit_track
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
-    networks: [internal]
+      UPDATER_URL: http://updater:3001
+    networks: [internal, control]
 
   db:
     image: postgres:18-alpine
@@ -35,6 +36,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
     volumes:
       - db-data:/var/lib/postgresql
+      - ${FIT_TRACK_BACKUPS:-./backups}:/backups
     healthcheck:
       test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'fit_track', '-d', 'fit_track']
       interval: 5s
@@ -43,10 +45,29 @@ services:
       start_period: 30s
     networks: [internal]
 
+  # Installs releases and makes backups. The Docker socket gives it full control of this machine,
+  # so only the API can reach it, and it accepts nothing but "install the latest release".
+  updater:
+    image: ghcr.io/thorbenpultke/fit-track-updater:${FIT_TRACK_VERSION:-latest}
+    restart: unless-stopped
+    init: true
+    environment:
+      # Raise this when a release needs a new Compose file. Older installations then show
+      # instructions instead of the Update button.
+      FIT_TRACK_COMPOSE: '1'
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - updater-state:/state
+    networks: [control, outbound]
+
 networks:
   edge:
   internal:
     internal: true
+  control:
+    internal: true
+  outbound:
 
 volumes:
   db-data:
+  updater-state:

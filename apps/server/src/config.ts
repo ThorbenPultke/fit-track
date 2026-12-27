@@ -10,6 +10,7 @@ const configSchema = z.object({
     .default('localhost,127.0.0.1')
     .transform((value) => value.split(',').map((host) => host.trim().toLowerCase()))
     .transform((hosts) => hosts.filter((host) => host !== '')),
+  UPDATER_URL: z.url().optional(),
   PGHOST: z.string().min(1),
   PGPORT: z.coerce.number().int().positive().default(5432),
   PGDATABASE: z.string().min(1),

@@ -48,6 +48,30 @@ const en = {
   lastSynced: (when: string) => `Last synced ${when}`,
   neverSynced: 'Not synced yet',
   syncNow: 'Sync now',
+  updates: 'Updates and backups',
+  upToDate: 'Fit-Track is up to date',
+  checkFailed: 'Could not look for a new version',
+  checkNow: 'Look for updates',
+  versionAvailable: (version: string) => `Version ${version} is available`,
+  releaseNotes: 'What is new',
+  installUpdate: 'Update',
+  updateManual: 'This version needs a new Compose file. The steps are in its release notes.',
+  updatePinned: 'FIT_TRACK_VERSION is set to a fixed version. Set it to “latest” to update here.',
+  updatePhases: {
+    download: 'Downloading the new version …',
+    backup: 'Backing up your data …',
+    install: 'Installing the new version …',
+    rollback: 'Going back to the previous version …',
+  },
+  updateMeanwhile: 'You can keep training. Everything is synced afterwards.',
+  updateRolledBack: (version: string) =>
+    `Version ${version} did not start. The previous version is running again with all your data.`,
+  updateFailed: (version: string) =>
+    `Updating to ${version} failed, and so did going back. Look at the updater’s log on the server.`,
+  lastBackup: (time: string) => `Last backup ${time}`,
+  noBackup: 'No backup yet',
+  backupFailed: 'The last backup failed',
+  backupNow: 'Back up now',
   install: 'Install on this iPhone',
   installHint:
     'In Safari, tap Share, then “Add to Home Screen”. Do this before you start: the installed app keeps its own data.',
@@ -228,6 +252,32 @@ const de: Messages = {
   lastSynced: (when) => `Zuletzt synchronisiert: ${when}`,
   neverSynced: 'Noch nicht synchronisiert',
   syncNow: 'Jetzt synchronisieren',
+  updates: 'Updates und Backups',
+  upToDate: 'Fit-Track ist aktuell',
+  checkFailed: 'Suche nach einer neuen Version fehlgeschlagen',
+  checkNow: 'Nach Updates suchen',
+  versionAvailable: (version) => `Version ${version} ist verfügbar`,
+  releaseNotes: 'Was ist neu',
+  installUpdate: 'Aktualisieren',
+  updateManual:
+    'Diese Version braucht eine neue Compose-Datei. Die Schritte stehen in den Versionshinweisen.',
+  updatePinned:
+    'FIT_TRACK_VERSION ist auf eine feste Version gesetzt. Mit „latest“ geht das Update hier.',
+  updatePhases: {
+    download: 'Neue Version wird geladen …',
+    backup: 'Deine Daten werden gesichert …',
+    install: 'Neue Version wird installiert …',
+    rollback: 'Die vorherige Version wird wiederhergestellt …',
+  },
+  updateMeanwhile: 'Du kannst weiter trainieren. Danach wird alles synchronisiert.',
+  updateRolledBack: (version) =>
+    `Version ${version} ist nicht gestartet. Die vorherige Version läuft wieder, mit allen Daten.`,
+  updateFailed: (version) =>
+    `Das Update auf ${version} ist fehlgeschlagen, das Zurückgehen auch. Sieh im Log des Updaters nach.`,
+  lastBackup: (time) => `Letztes Backup ${time}`,
+  noBackup: 'Noch kein Backup',
+  backupFailed: 'Das letzte Backup ist fehlgeschlagen',
+  backupNow: 'Jetzt sichern',
   install: 'Auf diesem iPhone installieren',
   installHint:
     'Tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“. Mach das zuerst: Die installierte App hat ihre eigenen Daten.',

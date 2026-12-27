@@ -158,3 +158,6 @@ vite.config.ts.timestamp-*
 
 # Playwright
 test-results/
+
+# Database backups
+/deploy/backups/

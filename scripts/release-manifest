@@ -11,7 +11,11 @@ digest() {
 
 server=$(digest server)
 web=$(digest web)
+updater=$(digest updater)
+compose=$(sed -n "s/.*FIT_TRACK_COMPOSE: '\([0-9]*\)'.*/\1/p" deploy/compose.yml)
 
-jq --null-input --arg version "$version" \
+jq --null-input --arg version "$version" --argjson compose "$compose" \
   --arg server "ghcr.io/$repository-server@$server" --arg web "ghcr.io/$repository-web@$web" \
-  '{ schema: 1, version: $version, images: { server: $server, web: $web } }'
+  --arg updater "ghcr.io/$repository-updater@$updater" \
+  '{ schema: 1, version: $version, compose: $compose,
+     images: { server: $server, web: $web, updater: $updater } }'

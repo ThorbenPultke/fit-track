@@ -1,0 +1,30 @@
+# Used by scripts/update-test: a local registry and a stand-in for GitHub's list of releases.
+services:
+  web:
+    image: localhost:15000/fit-track-web:latest
+  api:
+    image: localhost:15000/fit-track-server:latest
+  updater:
+    image: localhost:15000/fit-track-updater:latest
+    environment:
+      IMAGE_PREFIX: localhost:15000/fit-track
+      RELEASES_URL: http://releases:8000/releases.json
+  registry:
+    image: registry:3
+    ports: ['127.0.0.1:15000:5000']
+    networks: [outbound]
+  releases:
+    image: node:26-alpine
+    init: true
+    working_dir: /srv
+    command:
+      - node
+      - -e
+      - |
+        require('http').createServer((request, response) => {
+          require('fs').readFile('/srv' + request.url, (error, data) => {
+            response.writeHead(error ? 404 : 200);
+            response.end(data);
+          });
+        }).listen(8000);
+    networks: [outbound]

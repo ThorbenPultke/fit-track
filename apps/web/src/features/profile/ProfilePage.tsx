@@ -7,6 +7,7 @@ import { ApiError, fetchVersion, saveProfile } from '../../data/api.ts';
 import { isIPhoneBrowser } from '../../data/device.ts';
 import { useI18n } from '../../i18n.ts';
 import { useSession } from '../../session.tsx';
+import { UpdatesSection } from './UpdatesSection.tsx';
 import { useSyncText } from './use-sync-text.ts';
 
 export function ProfilePage() {
@@ -48,6 +49,7 @@ export function ProfilePage() {
           {t.switchProfile}
         </Button>
       </Card>
+      <UpdatesSection />
       {version && <p className="p-4 text-center text-sm text-muted">Fit-Track {version}</p>}
     </Page>
   );

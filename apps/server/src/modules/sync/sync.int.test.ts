@@ -24,6 +24,7 @@ const app = buildApp({
   db: database.db,
   allowedHosts: ['localhost'],
   version: 'test',
+  updaterUrl: undefined,
   pingDatabase: database.ping,
 });
 
