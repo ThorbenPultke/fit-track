@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Prints the manifest of a published release: its version and exact image digests.
+set -euo pipefail
+repository=$1
+version=$2
+
+digest() {
+  docker buildx imagetools inspect "ghcr.io/$repository-$1:$version" --format '{{json .Manifest}}' |
+    jq --exit-status --raw-output .digest
+}
+
+server=$(digest server)
+web=$(digest web)
+
+jq --null-input --arg version "$version" \
+  --arg server "ghcr.io/$repository-server@$server" --arg web "ghcr.io/$repository-web@$web" \
+  '{ schema: 1, version: $version, images: { server: $server, web: $web } }'

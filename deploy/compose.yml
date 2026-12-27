@@ -1,0 +1,51 @@
+name: fit-track
+
+services:
+  web:
+    image: ghcr.io/thorbenpultke/fit-track-web:${FIT_TRACK_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '${FIT_TRACK_BIND:-127.0.0.1}:${FIT_TRACK_PORT:-8080}:80'
+    networks: [edge, internal]
+
+  api:
+    image: ghcr.io/thorbenpultke/fit-track-server:${FIT_TRACK_VERSION:-latest}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: fit_track
+      PGUSER: fit_track
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+    networks: [internal]
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fit_track
+      POSTGRES_USER: fit_track
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'fit_track', '-d', 'fit_track']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [internal]
+
+networks:
+  edge:
+  internal:
+    internal: true
+
+volumes:
+  db-data:
