@@ -1,0 +1,164 @@
+# Fit-Track architecture
+
+Status: approved. The build order is in [plan.md](plan.md).
+
+## 1. Core idea
+
+Fit-Track is **local-first**. Every client writes to its own local database, and the UI reads only from there. A sync engine exchanges changes with the server whenever it is reachable. Offline is therefore the normal code path, not a special case, and the web app and future phone apps behave the same.
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    PWA["Web app (PWA)<br/>IndexedDB"]
+    APP["iOS / Android, later<br/>Capacitor + SQLite"]
+  end
+  subgraph Host["Home server, Docker Compose"]
+    WEB["web<br/>Caddy: HTTPS, static files, /api proxy"]
+    API["api<br/>Node.js + Fastify"]
+    DB[("db<br/>PostgreSQL")]
+    UPD["updater<br/>backups and updates"]
+  end
+  GH["GitHub Releases + GHCR"]
+  PWA -->|HTTPS on LAN or VPN| WEB
+  APP -->|HTTPS on LAN or VPN| WEB
+  WEB --> API
+  API --> DB
+  API -->|status, start update| UPD
+  UPD -->|outbound only| GH
+```
+
+## 2. Decisions
+
+| Area          | Choice                                                   | Why                                                       |
+| ------------- | -------------------------------------------------------- | --------------------------------------------------------- |
+| Language      | TypeScript (strict), npm workspaces                      | One language and shared code across client and server     |
+| Runtime       | Node.js 26 LTS                                           | Long support window                                       |
+| API           | Fastify, Zod schemas, generated OpenAPI                  | Validated input, and a contract any future client can use |
+| Database      | PostgreSQL, Drizzle ORM and SQL migrations               | Typed queries, reviewable migrations                      |
+| Web           | React, Vite, Tailwind, Radix primitives, TanStack Router | Accessible components; works unchanged inside Capacitor   |
+| Local storage | Dexie (IndexedDB) behind a storage interface             | Can be replaced by SQLite in the phone apps               |
+| Phone apps    | Capacitor                                                | One UI codebase for web, iOS and Android                  |
+| Sync          | Small custom push/pull protocol                          | See section 5                                             |
+| HTTPS         | Caddy, Let's Encrypt via DNS challenge                   | Trusted by phones, no open ports                          |
+| Releases      | release-please, GHCR images                              | Version and notes come from conventional commits          |
+
+Considered and rejected:
+
+- **Next.js / server rendering:** pages would depend on the server, which contradicts offline use.
+- **PowerSync, ElectricSQL and similar:** capable, but they add another service to operate for a few profiles and a few thousand sets per year.
+- **Microservices:** one modular API is enough. Module boundaries give the extensibility without the operating cost.
+
+## 3. Repository layout
+
+```text
+apps/
+  web/         React PWA
+  server/      Fastify API: modules/{profiles,sync,imports,system}
+  updater/     the only component with Docker access
+  mobile/      Capacitor shell (later)
+packages/
+  domain/      pure logic: metrics, volume, 1RM, records, statistics, recap
+  contracts/   Zod schemas and API types
+  sync/        sync engine with storage and transport interfaces
+  importers/   CSV parsing and mapping
+deploy/        compose.yml, Caddyfile, .env.example
+```
+
+`domain`, `contracts` and `sync` must not import React, browser or Node APIs. A lint rule enforces this, because it is what keeps the phone apps cheap.
+
+## 4. Data model
+
+```mermaid
+erDiagram
+  PROFILE ||--o{ CATEGORY : owns
+  PROFILE ||--o{ EXERCISE : owns
+  PROFILE ||--o{ PLAN : owns
+  PROFILE ||--o{ WORKOUT : owns
+  CATEGORY ||--o{ EXERCISE : groups
+  PLAN ||--o{ PLAN_EXERCISE : contains
+  EXERCISE ||--o{ PLAN_EXERCISE : "used in"
+  PLAN |o--o{ WORKOUT : "started from"
+  WORKOUT ||--o{ WORKOUT_EXERCISE : contains
+  EXERCISE ||--o{ WORKOUT_EXERCISE : "performed as"
+  WORKOUT_EXERCISE ||--o{ SET : contains
+```
+
+- **Exercise:** `metrics` is any combination of weight, reps, duration, distance and kcal. `loadMode` is external, bodyweight, bodyweight plus weight, or assisted. The editor offers presets such as "Weight × reps", "Stretch / hold" and "Cardio", so nobody has to understand the combinations. It also holds a permanent note and a default rest time.
+- **Plan:** name, note, and where prefilled values come from (latest workout or plan targets). Each plan exercise has a set count, a target such as "8–10 reps", and a note.
+- **Workout:** name, start, end, body weight, note. It is a copy of the plan, so editing a plan never changes history.
+- **Set:** typed value columns, note, kind (warm-up, working, drop) and `completedAt`. Prefilled but unconfirmed sets never count in statistics.
+- **Units:** stored as grams, metres and seconds; shown as kg or lb.
+- **Changing an exercise type** hides fields that no longer apply but never deletes recorded values.
+- **Ownership:** exercises belong to a profile. A new profile gets a starter catalogue in its language.
+
+## 5. Sync
+
+Every synced row has a client-generated UUIDv7, a server revision, per-field change clocks and a deletion marker.
+
+```mermaid
+sequenceDiagram
+  participant UI
+  participant L as Local DB
+  participant S as Sync engine
+  participant A as API
+  UI->>L: Save set and outbox entry in one transaction
+  Note over UI,L: UI updates at once, online or offline
+  S->>A: Push outbox batch
+  A-->>S: Result per mutation
+  S->>A: Pull changes since cursor
+  A-->>S: Changed rows and new cursor
+  S->>L: Apply and advance cursor
+```
+
+| Problem                                 | Rule                                                                                                                        |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Connection drops after a push           | Mutation IDs make retries harmless                                                                                          |
+| Two devices edit the same row           | Latest change wins **per field**, so a note edited on the desktop cannot undo "finished" set on the phone                   |
+| Edit against delete                     | Delete wins; the UI offers undo straight after deletion                                                                     |
+| Concurrent writes skipped by the cursor | Revisions come from a per-profile counter locked inside the write transaction                                               |
+| One invalid change blocks everything    | It is set aside and shown in the sync status; the rest continues                                                            |
+| Old client after a server update        | The protocol is versioned and the server accepts the previous version; an outdated client keeps its data and asks to update |
+| Database restored from backup           | The server issues a new sync epoch; clients re-send what the backup lacks                                                   |
+
+Sync runs after each change, on opening or returning to the app, and on a retry timer. It tests the server itself, since "online" on mobile data does not mean the home server is reachable. The first launch and creating a profile need the server; everything afterwards works offline.
+
+Statistics and the recap are computed **on the client** by `packages/domain`, so they also work offline.
+
+## 6. Deployment and security
+
+- `api` and `db` are on an internal Docker network without internet access. Only `web` publishes a port, and nothing is forwarded on the router.
+- Internet access is outbound only: certificate renewal and DNS for `web`, GitHub for `updater`.
+- **Profiles are not security.** Anyone on the network can open any profile. This follows from "no password" and is acceptable only on a trusted network.
+- With no login, a malicious website open in a browser at home could try to call the API. The API therefore checks `Host` and `Origin` against an allow-list.
+- A wildcard certificate keeps the server's exact hostname out of public certificate logs.
+
+### Updates
+
+```mermaid
+flowchart TD
+  A[Release available] --> B[User presses Update]
+  B --> C[Pull images]
+  C --> D[Stop API and back up database]
+  D --> E[Migrate and start new version]
+  E --> F{Healthy?}
+  F -->|yes| G[Done]
+  F -->|no| H[Restore previous images and database]
+```
+
+- The updater accepts "update to the latest published release" and nothing else: no image names, no commands.
+- It offers a release only once its manifest is attached, which CI does last, after all images exist.
+- It replaces itself last, through a short-lived helper container.
+- PostgreSQL major upgrades and incompatible Compose changes are not automatic; the app shows instructions.
+- It also makes a daily database backup with retention. Backups should be copied to another disk.
+
+### Releases
+
+1. Pull requests run lint, type check, tests and a conventional-commit title check.
+2. Merges to `main` update a release pull request with the next version and notes.
+3. Merging that pull request creates the release, builds amd64 and arm64 images, then attaches the manifest.
+
+A private GitHub repository also works, but the updater then needs a read-only token.
+
+## 7. AI Coach, later
+
+Version 1 contains only the tab and an honest "coming later" page. The intended design is an MCP server over the same domain modules, with a token per agent, read-only access to one profile, and **suggestions** the user accepts or rejects. An agent never edits plans directly. A cloud-hosted model would send training data outside the network, so this will be opt-in.

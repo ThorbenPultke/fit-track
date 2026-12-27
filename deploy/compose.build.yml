@@ -1,0 +1,8 @@
+# Builds the images from this checkout instead of pulling a release.
+services:
+  web:
+    image: fit-track-web:dev
+    build: { context: .., target: web }
+  api:
+    image: fit-track-server:dev
+    build: { context: .., target: server }
