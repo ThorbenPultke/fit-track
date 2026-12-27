@@ -54,7 +54,7 @@ Considered and rejected:
 ```text
 apps/
   web/         React PWA
-  server/      Fastify API: modules/{profiles,sync,imports,system}
+  server/      Fastify API: modules/{profiles,sync,system,updates}
   updater/     the only component with Docker access
   mobile/      Capacitor shell (later)
 packages/

@@ -12,6 +12,7 @@
   "dependencies": {
     "@fit-track/contracts": "^0.0.0",
     "@fit-track/domain": "^0.0.0",
+    "@fit-track/importers": "^0.0.0",
     "@fit-track/sync": "^0.0.0",
     "@tanstack/react-router": "^1.172.1",
     "dexie": "^4.4.7",

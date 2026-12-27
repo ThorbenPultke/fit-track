@@ -1,6 +1,6 @@
 # Fit-Track implementation plan
 
-Status: approved. Milestones 1 to 5 are released. The technical design is in [architecture.md](architecture.md).
+Status: approved. Milestones 1 to 6 are released. The technical design is in [architecture.md](architecture.md).
 
 ## 1. Where the requirements needed a challenge
 
@@ -89,7 +89,7 @@ Request to send from the email address registered with RepCount:
 >
 > Thank you.
 
-RepCount's column format is not documented, so the importer uses configurable mapping. A ready-made RepCount preset follows once a real file exists.
+RepCount's column format is not documented, so the importer recognises columns by their English or German headings and lets the user correct them. It was tested with the formats of Strong and Hevy, not with a real RepCount file yet.
 
 ## 5. Assumptions to correct if wrong
 

@@ -1,0 +1,16 @@
+{
+  "name": "@fit-track/importers",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@fit-track/contracts": "^0.0.0",
+    "@fit-track/domain": "^0.0.0"
+  }
+}

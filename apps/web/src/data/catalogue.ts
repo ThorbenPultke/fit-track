@@ -170,8 +170,24 @@ export async function seedCatalogue(store: LocalStore, profileId: string, langua
   await store.seed(groups.flat(), clocks[language]);
 }
 
+/** Ids of the starter rows under their names in both languages, for matching imported names. */
+export async function catalogueNames(profileId: string, normalize: (name: string) => string) {
+  const names = { categories: new Map<string, string>(), exercises: new Map<string, string>() };
+  for (const category of catalogue) {
+    const categoryId = await derivedId(profileId, `category/${category.key}`);
+    for (const name of [category.en, category.de]) {
+      names.categories.set(normalize(name), categoryId);
+    }
+    for (const [key, , en, de] of category.exercises) {
+      const id = await derivedId(profileId, `exercise/${key}`);
+      for (const name of [en, de]) names.exercises.set(normalize(name), id);
+    }
+  }
+  return names;
+}
+
 /** The same id on every device, so that starter rows created twice are the same rows. */
-async function derivedId(profileId: string, key: string): Promise<string> {
+export async function derivedId(profileId: string, key: string): Promise<string> {
   const input = new TextEncoder().encode(`${profileId}/${key}`);
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', input)).slice(0, 16);
   bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x80;

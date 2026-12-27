@@ -9,7 +9,7 @@ import {
   type SyncTableName,
 } from '@fit-track/contracts';
 import { mergeFields } from '@fit-track/sync';
-import { and, asc, eq, gt } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, gt, inArray, sql } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Database } from '../../db/database.ts';
 import {
@@ -62,13 +62,7 @@ export function synchronizeProfile(
       .for('update');
     if (!profile) return { kind: 'profile_not_found' };
 
-    let { rev } = profile;
-    const rejected: SyncResponse['rejected'] = [];
-    for (const mutation of request.mutations) {
-      const result = await applyMutation(tx, profileId, mutation, rev + 1);
-      if (result === 'applied') rev += 1;
-      else if (result !== 'unchanged') rejected.push({ id: mutation.id, reason: result.reason });
-    }
+    const { rejected, rev } = await applyMutations(tx, profileId, request.mutations, profile.rev);
     if (rev !== profile.rev) {
       await tx.update(profiles).set({ rev }).where(eq(profiles.id, profileId));
     }
@@ -78,45 +72,105 @@ export function synchronizeProfile(
   });
 }
 
-type MutationResult = 'applied' | 'unchanged' | { reason: string };
+interface PendingRow {
+  id: string;
+  fields: Record<string, unknown>;
+  clocks: Record<string, string>;
+  rev: number;
+  /** Mutations that led to this state. */
+  mutationIds: string[];
+}
 
-async function applyMutation(
+/** Reads and writes each table once per batch, because single rows are slow for large imports. */
+async function applyMutations(
   tx: Transaction,
   profileId: string,
-  mutation: Mutation,
-  rev: number,
-): Promise<MutationResult> {
-  if (!isSyncTable(mutation.table)) return { reason: 'unknown_table' };
-  const schema = syncTables[mutation.table];
-  const names = Object.keys(mutation.fields);
-  const clocksMatch =
-    names.length === Object.keys(mutation.clocks).length &&
-    names.every((name) => Object.hasOwn(mutation.clocks, name));
-  if (!clocksMatch || !schema.partial().safeParse(mutation.fields).success) {
-    return { reason: 'invalid_fields' };
+  mutations: Mutation[],
+  startRev: number,
+) {
+  const rejected: SyncResponse['rejected'] = [];
+  let rev = startRev;
+  for (const [name, group] of Map.groupBy(mutations, (mutation) => mutation.table)) {
+    if (!isSyncTable(name)) {
+      rejected.push(...group.map(({ id }) => ({ id, reason: 'unknown_table' })));
+      continue;
+    }
+    const schema = syncTables[name];
+    const table = tables[name];
+    const ids = [...new Set(group.map((mutation) => mutation.rowId))];
+    const stored = (await tx.select().from(table).where(inArray(table.id, ids))) as StoredRow[];
+    const foreign = new Set(stored.filter((r) => r.profileId !== profileId).map((r) => r.id));
+    const rows = new Map(stored.map((row) => [row.id, toDelta(name, row)]));
+    const pending = new Map<string, PendingRow>();
+
+    for (const mutation of group) {
+      const reject = (reason: string) => rejected.push({ id: mutation.id, reason });
+      if (!isWellFormed(mutation) || !schema.partial().safeParse(mutation.fields).success) {
+        reject('invalid_fields');
+        continue;
+      }
+      if (foreign.has(mutation.rowId)) {
+        reject('foreign_row');
+        continue;
+      }
+      const { changed, fields, clocks } = mergeFields(rows.get(mutation.rowId), mutation);
+      if (!changed) continue;
+      if (!schema.safeParse(fields).success) {
+        reject('incomplete_row');
+        continue;
+      }
+      const id = mutation.rowId;
+      rows.set(id, { table: name, rowId: id, fields, clocks });
+      const mutationIds = [...(pending.get(id)?.mutationIds ?? []), mutation.id];
+      pending.set(id, { id, fields, clocks, rev: ++rev, mutationIds });
+    }
+
+    const changedRows = [...pending.values()];
+    if (changedRows.length === 0 || (await tryUpsert(tx, table, profileId, changedRows))) continue;
+    // One value the database refuses must not keep the others from being saved.
+    for (const row of changedRows) {
+      if (await tryUpsert(tx, table, profileId, [row])) continue;
+      rejected.push(...row.mutationIds.map((id) => ({ id, reason: 'invalid_value' })));
+    }
   }
+  return { rejected, rev };
+}
 
-  const table = tables[mutation.table];
-  const [stored] = await tx.select().from(table).where(eq(table.id, mutation.rowId));
-  const existing = stored as StoredRow | undefined;
-  if (existing && existing.profileId !== profileId) return { reason: 'foreign_row' };
+function isWellFormed({ fields, clocks }: Mutation): boolean {
+  const names = Object.keys(fields);
+  return (
+    names.length === Object.keys(clocks).length &&
+    names.every((name) => Object.hasOwn(clocks, name))
+  );
+}
 
-  const merged = mergeFields(existing && toDelta(mutation.table, existing), mutation);
-  if (!merged.changed) return 'unchanged';
-  if (!schema.safeParse(merged.fields).success) return { reason: 'incomplete_row' };
-
-  const values = { ...merged.fields, clocks: merged.clocks, rev };
+/** Saves all rows or none. False if the database refuses a value. */
+async function tryUpsert(
+  tx: Transaction,
+  table: SyncedTable,
+  profileId: string,
+  rows: PendingRow[],
+): Promise<boolean> {
+  const columns = Object.entries(getTableColumns(table)).filter(
+    ([name]) => name !== 'id' && name !== 'profileId',
+  );
+  const update = columns.map(([name, column]) => [
+    name,
+    sql`excluded.${sql.identifier(column.name)}`,
+  ]);
   try {
-    // A savepoint keeps one value the database refuses from failing the whole batch.
+    // A savepoint, so that a failure does not end the whole transaction.
     await tx.transaction(async (savepoint) => {
       await savepoint
         .insert(table)
-        .values({ ...values, id: mutation.rowId, profileId })
-        .onConflictDoUpdate({ target: table.id, set: values });
+        .values(
+          rows.map(({ id, fields, clocks, rev }) => ({ ...fields, id, profileId, clocks, rev })),
+        )
+        .onConflictDoUpdate({ target: table.id, set: Object.fromEntries(update) });
     });
-    return 'applied';
+    return true;
   } catch (error) {
-    if (isDataError(error)) return { reason: 'invalid_value' };
+    if (isDataError(error)) return false;
     throw error;
   }
 }
