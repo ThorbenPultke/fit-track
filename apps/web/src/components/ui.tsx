@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export function Page(props: { title: string; actions?: ReactNode; children: ReactNode }) {
   return (
@@ -52,29 +52,38 @@ export function Button(
 const SAVE_DELAY_MS = 400;
 
 /**
- * Keeps what is being typed and saves it shortly after, or right away when the field is left or
- * the app goes to the background. Changes from other devices show up while the field is not being edited.
+ * Saves the latest queued value shortly after the last change, or right away when the screen is
+ * left or the app goes to the background.
  */
-export function useDraft(value: string, save: (value: string) => void) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const pending = useRef<string | null>(null);
+export function useAutosave<T>(save: (value: T) => void) {
+  const pending = useRef<{ value: T } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const saveRef = useRef(save);
 
   useEffect(() => {
     saveRef.current = save;
   });
 
-  const flush = () => {
-    if (pending.current === null) return;
-    saveRef.current(pending.current);
+  const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    const queued = pending.current;
     pending.current = null;
-  };
+    if (queued) saveRef.current(queued.value);
+  }, []);
 
-  useEffect(() => {
-    if (draft === null) return;
-    const timer = setTimeout(flush, SAVE_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [draft]);
+  const queue = useCallback(
+    (value: T) => {
+      pending.current = { value };
+      clearTimeout(timer.current);
+      timer.current = setTimeout(flush, SAVE_DELAY_MS);
+    },
+    [flush],
+  );
+
+  const discard = useCallback(() => {
+    clearTimeout(timer.current);
+    pending.current = null;
+  }, []);
 
   useEffect(() => {
     window.addEventListener('pagehide', flush);
@@ -84,12 +93,19 @@ export function useDraft(value: string, save: (value: string) => void) {
       document.removeEventListener('visibilitychange', flush);
       flush();
     };
-  }, []);
+  }, [flush]);
 
+  return { queue, flush, discard };
+}
+
+/** A text field that saves by itself. Changes from other devices show up while it is not edited. */
+export function useDraft(value: string, save: (value: string) => void) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const { queue, flush } = useAutosave(save);
   return {
     value: draft ?? value,
     onChange: (event: { target: { value: string } }) => {
-      pending.current = event.target.value;
+      queue(event.target.value);
       setDraft(event.target.value);
     },
     onBlur: () => {

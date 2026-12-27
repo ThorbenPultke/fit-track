@@ -16,6 +16,10 @@
   --color-danger: light-dark(#c42b1c, #ff8a80);
 }
 
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
 body {
   background: var(--color-canvas);
   color: var(--color-ink);

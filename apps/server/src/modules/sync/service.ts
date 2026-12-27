@@ -1,5 +1,5 @@
 import {
-  SYNC_BATCH_SIZE,
+  SYNC_PAGE_SIZE,
   isSyncTable,
   syncTables,
   type Mutation,
@@ -12,13 +12,27 @@ import { mergeFields } from '@fit-track/sync';
 import { and, asc, eq, gt } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Database } from '../../db/database.ts';
-import { profiles, serverMeta, workouts } from '../../db/schema.ts';
+import {
+  categories,
+  exercises,
+  profiles,
+  serverMeta,
+  sets,
+  workoutExercises,
+  workouts,
+} from '../../db/schema.ts';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 type SyncedTable = PgTable & Record<'id' | 'profileId' | 'rev' | 'clocks', PgColumn>;
 type StoredRow = { id: string; profileId: string; rev: number; clocks: Record<string, string> };
 
-const tables: Record<SyncTableName, SyncedTable> = { workouts };
+const tables: Record<SyncTableName, SyncedTable> = {
+  categories,
+  exercises,
+  workouts,
+  workoutExercises,
+  sets,
+};
 
 export type SyncResult =
   | { kind: 'ok'; response: SyncResponse }
@@ -130,11 +144,11 @@ async function readChanges(tx: Transaction, profileId: string, cursor: number) {
       .from(table)
       .where(and(eq(table.profileId, profileId), gt(table.rev, cursor)))
       .orderBy(asc(table.rev))
-      .limit(SYNC_BATCH_SIZE + 1);
+      .limit(SYNC_PAGE_SIZE + 1);
     for (const row of rows as StoredRow[]) found.push({ rev: row.rev, delta: toDelta(name, row) });
   }
   found.sort((a, b) => a.rev - b.rev);
-  const page = found.slice(0, SYNC_BATCH_SIZE);
+  const page = found.slice(0, SYNC_PAGE_SIZE);
   return {
     changes: page.map((change) => change.delta),
     cursor: page.at(-1)?.rev ?? cursor,

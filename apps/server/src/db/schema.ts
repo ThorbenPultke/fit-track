@@ -1,9 +1,12 @@
+import type { LoadMode, Metric, SetKind } from '@fit-track/contracts';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
   check,
   customType,
+  doublePrecision,
   index,
+  integer,
   jsonb,
   pgTable,
   smallint,
@@ -37,7 +40,10 @@ export const profiles = pgTable('profiles', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** Columns that every synced table needs. */
+/**
+ * Columns that every synced table needs. References between synced rows are deliberately not
+ * foreign keys: a restored server may receive a child before its parent.
+ */
 const syncColumns = () => ({
   id: uuid().primaryKey(),
   profileId: uuid('profile_id')
@@ -56,6 +62,57 @@ export const workouts = pgTable(
     note: text().notNull(),
     startedAt: instant('started_at').notNull(),
     endedAt: instant('ended_at'),
+    bodyWeight: integer('body_weight'),
   },
   (table) => [index('workouts_profile_rev').on(table.profileId, table.rev)],
+);
+
+export const categories = pgTable(
+  'categories',
+  { ...syncColumns(), name: text().notNull() },
+  (table) => [index('categories_profile_rev').on(table.profileId, table.rev)],
+);
+
+export const exercises = pgTable(
+  'exercises',
+  {
+    ...syncColumns(),
+    name: text().notNull(),
+    categoryId: uuid('category_id'),
+    metrics: text().array().$type<Metric[]>().notNull(),
+    loadMode: text('load_mode').$type<LoadMode>().notNull(),
+    note: text().notNull(),
+    restSeconds: integer('rest_seconds'),
+  },
+  (table) => [index('exercises_profile_rev').on(table.profileId, table.rev)],
+);
+
+export const workoutExercises = pgTable(
+  'workout_exercises',
+  {
+    ...syncColumns(),
+    workoutId: uuid('workout_id').notNull(),
+    exerciseId: uuid('exercise_id').notNull(),
+    position: doublePrecision().notNull(),
+    note: text().notNull(),
+  },
+  (table) => [index('workout_exercises_profile_rev').on(table.profileId, table.rev)],
+);
+
+export const sets = pgTable(
+  'sets',
+  {
+    ...syncColumns(),
+    workoutExerciseId: uuid('workout_exercise_id').notNull(),
+    position: doublePrecision().notNull(),
+    kind: text().$type<SetKind>().notNull(),
+    weight: integer(),
+    reps: integer(),
+    duration: integer(),
+    distance: integer(),
+    kcal: integer(),
+    note: text().notNull(),
+    completedAt: instant('completed_at'),
+  },
+  (table) => [index('sets_profile_rev').on(table.profileId, table.rev)],
 );

@@ -1,0 +1,15 @@
+{
+  "name": "@fit-track/domain",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@fit-track/contracts": "^0.0.0"
+  }
+}

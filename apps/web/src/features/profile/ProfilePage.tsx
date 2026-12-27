@@ -1,4 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { Link } from '@tanstack/react-router';
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button, Card, Page, SectionTitle } from '../../components/ui.tsx';
 import { ApiError, fetchVersion, saveProfile } from '../../data/api.ts';
@@ -24,6 +26,12 @@ export function ProfilePage() {
   return (
     <Page title={t.profile}>
       <RenameForm />
+      <Card className="mt-6">
+        <Link to="/exercises" className="flex min-h-14 items-center justify-between px-4">
+          {t.exercises}
+          <ChevronRight aria-hidden className="size-5 text-muted" />
+        </Link>
+      </Card>
       {isIPhoneBrowser() && <InstallHint />}
       <SectionTitle>{t.sync}</SectionTitle>
       <Card className="p-4">

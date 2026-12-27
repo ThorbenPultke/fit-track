@@ -31,12 +31,30 @@ const status = (page: Page, text: string | RegExp) =>
 const synced = (page: Page) => status(page, 'Everything is synced');
 
 async function openWorkout(page: Page, name: string) {
-  await page.getByRole('link', { name: new RegExp(name) }).click();
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: new RegExp(name) })
+    .click();
 }
 
 async function edit(page: Page, label: string, value: string) {
   await page.getByLabel(label, { exact: true }).fill(value);
   await page.getByLabel(label, { exact: true }).blur();
+}
+
+async function finish(page: Page) {
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await page.getByRole('button', { name: 'Finish workout' }).click();
+  await expect(page.getByRole('heading', { name: 'Diary' })).toBeVisible();
+}
+
+async function addExercise(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Add exercise' }).click();
+  const picker = page.getByRole('dialog', { name: 'Add exercise' });
+  await picker.getByLabel('Search').fill(name);
+  await picker.getByRole('button', { name, exact: true }).click();
+  await picker.getByRole('button', { name: 'Add 1 exercise' }).click();
+  await expect(page.getByRole('region', { name, exact: true })).toBeVisible();
 }
 
 async function reconnect(page: Page) {
@@ -55,7 +73,7 @@ test('a workout recorded in flight mode reaches the desktop after reconnecting',
   await phone.getByRole('button', { name: 'Start workout' }).click();
   await edit(phone, 'Name', 'Flight mode');
   await edit(phone, 'Notes', 'Recorded offline');
-  await phone.getByRole('button', { name: 'Finish' }).click();
+  await finish(phone);
   await expect(status(phone, /Server not reachable · \d+ changes waiting/)).toBeVisible();
 
   await phone.reload();
@@ -81,7 +99,7 @@ test('edits made on two offline devices are combined', async ({ browser }) => {
   await desktop.context().setOffline(true);
   await edit(desktop, 'Notes', 'From the desktop');
   await openWorkout(phone, 'Shared');
-  await phone.getByRole('button', { name: 'Finish' }).click();
+  await finish(phone);
 
   await reconnect(phone);
   await reconnect(desktop);
@@ -114,10 +132,10 @@ test('a deleted workout can be restored', async ({ browser }) => {
   await phone.getByRole('button', { name: 'Delete workout' }).click();
   await expect(phone.getByText('No workouts yet')).toBeVisible();
   await phone.getByRole('button', { name: 'Undo' }).click();
-  await expect(phone.getByText('Oops')).toBeVisible();
+  await expect(phone.getByRole('main').getByRole('link', { name: /Oops/ })).toBeVisible();
   await expect(synced(phone)).toBeVisible();
   await desktop.reload();
-  await expect(desktop.getByText('Oops')).toBeVisible();
+  await expect(desktop.getByRole('main').getByRole('link', { name: /Oops/ })).toBeVisible();
 });
 
 test('typing is saved without leaving the field', async ({ browser }) => {
@@ -132,4 +150,91 @@ test('typing is saved without leaving the field', async ({ browser }) => {
 test('the app speaks German on a German device', async ({ browser }) => {
   const page = await openDevice(browser, { ...phoneScreen, locale: 'de-DE' });
   await expect(page.getByRole('heading', { name: 'Wer trainiert?' })).toBeVisible();
+});
+
+test('a gym session is tracked offline and suggested the next time', async ({ browser }) => {
+  const { phone, desktop } = await twoDevices(browser);
+  // The starter exercises arrive after the first sync.
+  await expect(synced(phone)).toBeVisible();
+  await phone.context().setOffline(true);
+  await phone.getByRole('button', { name: 'Start workout' }).click();
+  await edit(phone, 'Name', 'Push');
+  await addExercise(phone, 'Bench press');
+
+  const bench = phone.getByRole('region', { name: 'Bench press' });
+  await bench.getByRole('button', { name: 'Edit set 1' }).click();
+  const sheet = phone.getByRole('dialog', { name: /Bench press/ });
+  await expect(sheet.getByLabel('Weight')).toBeFocused();
+  for (const key of ['8', '2', '.', '5', 'Next', '8', 'Done'])
+    await sheet.getByRole('button', { name: key, exact: true }).click();
+  await expect(sheet).toBeHidden();
+  await expect(bench.getByRole('button', { name: 'Set 1 done' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(bench.getByText('82.5 kg × 8')).toBeVisible();
+  await expect(phone.getByRole('timer')).toHaveText(/Rest1:[23]\d/);
+
+  // The next set starts with the same values and takes one tap.
+  await bench.getByRole('button', { name: 'Add set' }).click();
+  await bench.getByRole('button', { name: 'Set 2 done' }).click();
+  await bench.getByRole('button', { name: 'Add set' }).click();
+  await phone.reload();
+  await expect(phone.getByRole('timer')).toBeVisible();
+  await expect(bench.getByText('82.5 kg × 8')).toHaveCount(3);
+
+  await phone.getByRole('button', { name: 'Finish' }).click();
+  await expect(phone.getByText('1 set is not confirmed.')).toBeVisible();
+  await expect(phone.getByText('1,320 kg')).toBeVisible();
+  await phone.getByRole('button', { name: 'Finish workout' }).click();
+  await expect(phone.getByRole('main').getByText('2 sets · 1,320 kg')).toBeVisible();
+  await expect(phone.getByRole('timer')).toBeHidden();
+
+  // Repeating it takes one tap per set.
+  await phone.getByRole('button', { name: 'Start workout' }).click();
+  await addExercise(phone, 'Bench press');
+  await expect(bench.getByText(/Last time.*82.5 kg × 8, 82.5 kg × 8/)).toBeVisible();
+  await expect(bench.getByRole('button', { name: /Set \d done/, pressed: false })).toHaveCount(2);
+  await finish(phone);
+
+  await reconnect(phone);
+  await desktop.reload();
+  await expect(desktop.getByText('2 sets · 1,320 kg')).toBeVisible();
+  await desktop.getByRole('link', { name: 'Calendar' }).click();
+  await expect(desktop.getByRole('button', { name: /2 workouts/, pressed: true })).toBeVisible();
+  await expect(desktop.getByText('2 sets · 1,320 kg')).toBeVisible();
+});
+
+test('own exercises can be created while training', async ({ browser }) => {
+  const { phone } = await twoDevices(browser);
+  await phone.getByRole('button', { name: 'Start workout' }).click();
+  await phone.getByRole('button', { name: 'Add exercise' }).click();
+  await phone.getByLabel('Search').fill('Sled');
+  await phone.getByRole('button', { name: 'Create “Sled”' }).click();
+  const form = phone.getByRole('dialog', { name: 'New exercise' });
+  await form.getByLabel('Category', { exact: true }).selectOption('New category…');
+  await form.getByLabel('New category').fill('Strongman');
+  await form.getByLabel('Records').selectOption('Weight and time');
+  await form.getByLabel('Rest after a set').selectOption('No timer');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await phone.getByRole('button', { name: 'Add 1 exercise' }).click();
+
+  const sled = phone.getByRole('region', { name: 'Sled' });
+  // A set without values opens the keypad instead of being confirmed.
+  await sled.getByRole('button', { name: 'Set 1 done' }).click();
+  const sheet = phone.getByRole('dialog', { name: /Sled/ });
+  await sheet.getByLabel('Weight').fill('100');
+  await phone.keyboard.press('Enter');
+  await expect(sheet.getByLabel('Time')).toBeFocused();
+  await phone.keyboard.type('130');
+  await phone.keyboard.press('Enter');
+  await expect(sled.getByText('100 kg · 1:30')).toBeVisible();
+  await expect(phone.getByRole('timer')).toBeHidden();
+
+  // Removing the exercise can be undone.
+  await sled.getByRole('button', { name: 'Options for Sled' }).click();
+  await phone.getByRole('button', { name: 'Remove from workout' }).click();
+  await expect(sled).toBeHidden();
+  await phone.getByRole('button', { name: 'Undo' }).click();
+  await expect(sled.getByText('100 kg · 1:30')).toBeVisible();
 });

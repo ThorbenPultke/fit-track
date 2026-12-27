@@ -140,10 +140,10 @@ it('reports unknown profiles and unsupported protocol versions', async () => {
 it('transfers more rows than fit in one batch', async () => {
   const profileId = await createProfile();
   const [phone, desktop] = [device(), device()];
-  for (let i = 0; i < 230; i++) phone.write('workouts', randomUUID(), emptyWorkout);
+  for (let i = 0; i < 1230; i++) phone.write('workouts', randomUUID(), emptyWorkout);
   await synchronize(phone, transport(profileId));
   await synchronize(desktop, transport(profileId));
-  expect(desktop.rows.size).toBe(230);
+  expect(desktop.rows.size).toBe(1230);
 });
 
 it('never skips changes written at the same time', async () => {
@@ -262,4 +262,72 @@ it('recovers completely when the server database was lost', async () => {
   const desktop = device();
   await synchronize(desktop, transport(profileId));
   expect([...desktop.rows.keys()]).toEqual([...phone.rows.keys()]);
+});
+
+it('syncs exercises and sets with every kind of value', async () => {
+  const profileId = await createProfile();
+  const phone = device();
+  const desktop = device();
+  const [exerciseId, workoutId, entryId, setId] = Array.from({ length: 4 }, () => randomUUID());
+  const rows = {
+    exercises: {
+      name: 'Klimmzüge',
+      categoryId: null,
+      metrics: ['weight', 'reps'],
+      loadMode: 'bodyweight_plus',
+      note: '',
+      restSeconds: 120,
+      deletedAt: null,
+    },
+    workoutExercises: { workoutId, exerciseId, position: 1.5, note: '', deletedAt: null },
+    sets: {
+      workoutExerciseId: entryId,
+      position: 1,
+      kind: 'working',
+      weight: 2500,
+      reps: 8,
+      duration: null,
+      distance: null,
+      kcal: null,
+      note: 'easy',
+      completedAt: '2026-12-27T15:05:00.000Z',
+      deletedAt: null,
+    },
+    workouts: { ...emptyWorkout, bodyWeight: 80_500 },
+  };
+  // Children first: a restored server may receive rows in any order.
+  phone.write('sets', setId ?? '', rows.sets);
+  phone.write('workoutExercises', entryId ?? '', rows.workoutExercises);
+  phone.write('exercises', exerciseId ?? '', rows.exercises);
+  phone.write('workouts', workoutId ?? '', rows.workouts);
+  await synchronize(phone, transport(profileId));
+  await synchronize(desktop, transport(profileId));
+
+  expect(phone.rejected).toEqual([]);
+  expect(desktop.rows.get(setId ?? '')?.fields).toEqual(rows.sets);
+  expect(desktop.rows.get(entryId ?? '')?.fields).toEqual(rows.workoutExercises);
+  expect(desktop.rows.get(exerciseId ?? '')?.fields).toEqual(rows.exercises);
+  expect(desktop.rows.get(workoutId ?? '')?.fields).toEqual(rows.workouts);
+});
+
+it('keeps the body weight when an older client edits the workout', async () => {
+  const profileId = await createProfile();
+  const updated = device();
+  const older = device();
+  const workoutId = randomUUID();
+  older.write('workouts', workoutId, emptyWorkout);
+  await synchronize(older, transport(profileId));
+  await synchronize(updated, transport(profileId));
+  updated.write('workouts', workoutId, { bodyWeight: 80_000 });
+  await synchronize(updated, transport(profileId));
+  older.write('workouts', workoutId, { note: 'from the old app' });
+  await synchronize(older, transport(profileId));
+  await synchronize(updated, transport(profileId));
+
+  expect(older.rejected).toEqual([]);
+  expect(updated.rows.get(workoutId)?.fields).toEqual({
+    ...emptyWorkout,
+    note: 'from the old app',
+    bodyWeight: 80_000,
+  });
 });

@@ -1,8 +1,10 @@
 import type { Profile } from '@fit-track/contracts';
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { createTransport } from './data/api.ts';
+import { seedCatalogue } from './data/catalogue.ts';
 import { LocalStore } from './data/local-store.ts';
 import { SyncController } from './data/sync-controller.ts';
+import { useI18n } from './i18n.ts';
 
 export interface Session {
   profile: Profile;
@@ -21,6 +23,7 @@ export function SessionProvider(props: {
 }) {
   const { profile, setProfile, children } = props;
   const { id, name } = profile;
+  const { language } = useI18n();
 
   const session = useMemo(() => {
     const store = new LocalStore(id);
@@ -30,6 +33,18 @@ export function SessionProvider(props: {
   }, [id, name, setProfile]);
 
   useEffect(() => session.sync.start(), [session]);
+  useEffect(() => {
+    // Only after a complete sync is it certain that the profile has no exercises elsewhere.
+    let done = false;
+    const seedOnce = () => {
+      if (done || !session.sync.getStatus().confirmed) return;
+      done = true;
+      void seedCatalogue(session.store, id, language);
+    };
+    seedOnce();
+    const unsubscribe = session.sync.subscribe(seedOnce);
+    return () => void unsubscribe();
+  }, [session, id, language]);
   useEffect(() => {
     // Asks the browser not to clear the training data when space runs low.
     void navigator.storage?.persist?.();

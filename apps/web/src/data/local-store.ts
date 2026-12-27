@@ -21,6 +21,21 @@ export interface LocalRow<T extends SyncTableName = SyncTableName> {
   clocks: Record<string, string>;
 }
 
+/** New values for some fields of one row. */
+export interface Change {
+  table: SyncTableName;
+  rowId: string;
+  fields: Record<string, unknown>;
+}
+
+export function change<T extends SyncTableName>(
+  table: T,
+  rowId: string,
+  fields: Partial<SyncFields<T>>,
+): Change {
+  return { table, rowId, fields };
+}
+
 interface OutboxEntry extends Mutation {
   seq?: number;
 }
@@ -37,7 +52,11 @@ interface Meta extends SyncState {
 }
 
 class ProfileDatabase extends Dexie {
+  declare categories: Table<LocalRow<'categories'>, string>;
+  declare exercises: Table<LocalRow<'exercises'>, string>;
   declare workouts: Table<LocalRow<'workouts'>, string>;
+  declare workoutExercises: Table<LocalRow<'workoutExercises'>, string>;
+  declare sets: Table<LocalRow<'sets'>, string>;
   declare outbox: Table<OutboxEntry, number>;
   declare rejected: Table<RejectedChange, string>;
   declare meta: Table<Meta, string>;
@@ -50,6 +69,15 @@ class ProfileDatabase extends Dexie {
       rejected: 'id',
       meta: 'key',
     });
+    // Version 1 skipped changes in tables it did not know, so everything is fetched once more.
+    this.version(2)
+      .stores({
+        categories: 'id',
+        exercises: 'id',
+        workoutExercises: 'id, fields.workoutId, fields.exerciseId',
+        sets: 'id, fields.workoutExerciseId',
+      })
+      .upgrade((tx) => tx.table<Meta>('meta').toCollection().modify({ cursor: 0 }));
   }
 }
 
@@ -69,24 +97,47 @@ export class LocalStore implements SyncStorage {
 
   async create<T extends SyncTableName>(table: T, fields: SyncFields<T>): Promise<string> {
     const id = crypto.randomUUID();
-    await this.write(table, id, fields);
+    await this.write([{ table, rowId: id, fields }]);
     return id;
   }
 
   async update<T extends SyncTableName>(table: T, id: string, fields: Partial<SyncFields<T>>) {
-    await this.write(table, id, fields);
+    await this.write([{ table, rowId: id, fields }]);
   }
 
-  private async write(table: SyncTableName, rowId: string, fields: Record<string, unknown>) {
+  /** Saves all changes or none. Each row may appear only once. */
+  async write(changes: Change[]) {
+    if (changes.length === 0) return;
     await this.transaction(async (meta) => {
       const clock = nextClock(meta.clock, Date.now(), meta.node);
-      const clocks = Object.fromEntries(Object.keys(fields).map((name) => [name, clock]));
-      const mutation = { id: crypto.randomUUID(), table, rowId, fields, clocks };
-      await this.merge(mutation);
-      await this.db.outbox.add(mutation);
+      await this.record(changes, clock);
       return { ...meta, clock };
     });
     this.onChange();
+  }
+
+  /**
+   * Adds the starter catalogue to a profile that never had an exercise. The given clock is older
+   * than any real edit, so devices that do this at the same time cannot overwrite anything.
+   */
+  async seed(changes: Change[], clock: string) {
+    await this.transaction(async (meta) => {
+      if ((await this.db.exercises.count()) === 0) await this.record(changes, clock);
+      return meta;
+    });
+    this.onChange();
+  }
+
+  private async record(changes: Change[], clock: string) {
+    const mutations = changes.map(({ table, rowId, fields }) => ({
+      id: crypto.randomUUID(),
+      table,
+      rowId,
+      fields,
+      clocks: Object.fromEntries(Object.keys(fields).map((name) => [name, clock])),
+    }));
+    await this.merge(mutations);
+    await this.db.outbox.bulkAdd(mutations);
   }
 
   async readState(): Promise<SyncState> {
@@ -109,11 +160,11 @@ export class LocalStore implements SyncStorage {
         const reason = reasons.get(id);
         if (reason) await this.db.rejected.put({ id, table, rowId, fields, clocks, reason });
       }
-      let clock = meta.clock;
-      for (const change of response.changes) {
-        await this.merge(change);
-        clock = latestClock(clock, ...Object.values(change.clocks));
-      }
+      await this.merge(response.changes);
+      const clock = response.changes.reduce(
+        (latest, { clocks }) => latestClock(latest, ...Object.values(clocks)),
+        meta.clock,
+      );
       const { epoch, cursor } = response;
       return { ...meta, epoch, cursor, clock, lastSyncedAt: Date.now() };
     });
@@ -123,15 +174,16 @@ export class LocalStore implements SyncStorage {
     await this.transaction(async (meta) => {
       await this.db.outbox.clear();
       for (const table of this.syncedTables()) {
-        await table.each(({ id: rowId, fields, clocks }) => {
-          void this.db.outbox.add({
+        const rows = await table.toArray();
+        await this.db.outbox.bulkAdd(
+          rows.map(({ id: rowId, fields, clocks }) => ({
             id: crypto.randomUUID(),
             table: table.name,
             rowId,
             fields,
             clocks,
-          });
-        });
+          })),
+        );
       }
       return { ...meta, epoch, cursor: 0 };
     });
@@ -141,12 +193,24 @@ export class LocalStore implements SyncStorage {
     return this.db.tables.filter((table) => isSyncTable(table.name));
   }
 
-  private async merge(delta: RowDelta) {
+  /** Works table by table, because single reads and writes are slow for thousands of rows. */
+  private async merge(deltas: RowDelta[]) {
     // A newer server may already know tables that this version does not.
-    if (!isSyncTable(delta.table)) return;
-    const table = this.db.table<LocalRow, string>(delta.table);
-    const { fields, clocks, changed } = mergeFields(await table.get(delta.rowId), delta);
-    if (changed) await table.put({ id: delta.rowId, fields: fields as LocalRow['fields'], clocks });
+    const known = deltas.filter((delta) => isSyncTable(delta.table));
+    for (const [name, group] of Map.groupBy(known, (delta) => delta.table)) {
+      const table = this.db.table<LocalRow, string>(name);
+      const ids = [...new Set(group.map((delta) => delta.rowId))];
+      const stored = await table.bulkGet(ids);
+      const rows = new Map(stored.flatMap((row) => (row ? [[row.id, row]] : [])));
+      const changedIds = new Set<string>();
+      for (const delta of group) {
+        const { fields, clocks, changed } = mergeFields(rows.get(delta.rowId), delta);
+        if (!changed) continue;
+        rows.set(delta.rowId, { id: delta.rowId, fields: fields as LocalRow['fields'], clocks });
+        changedIds.add(delta.rowId);
+      }
+      await table.bulkPut([...rows.values()].filter((row) => changedIds.has(row.id)));
+    }
   }
 
   /** Runs `work` atomically, across browser tabs too, and stores the metadata it returns. */
