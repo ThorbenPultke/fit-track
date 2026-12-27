@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/ThorbenPultke/fit-track/compare/v0.7.0...v0.8.0) (2026-12-27)
+
+
+### Features
+
+* add the yearly recap and settings ([#16](https://github.com/ThorbenPultke/fit-track/issues/16)) ([7b06a07](https://github.com/ThorbenPultke/fit-track/commit/7b06a072f7065ef41195cd3d45c52a173b3cfb87))
+
 ## [0.7.0](https://github.com/ThorbenPultke/fit-track/compare/v0.6.0...v0.7.0) (2026-12-27)
 
 
