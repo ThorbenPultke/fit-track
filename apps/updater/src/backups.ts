@@ -59,6 +59,11 @@ export class Backups {
     return parseBackups(await this.run(listing));
   }
 
+  async read(name: string): Promise<Buffer> {
+    if (!PATTERN.test(name)) throw new Error(`Not a backup: ${name}`);
+    return this.docker.execRaw(await this.database(), ['cat', `/backups/${name}`]);
+  }
+
   /** The name only appears once the backup is complete and readable. */
   async create(kind: BackupKind): Promise<string> {
     const name = backupName(kind, new Date());

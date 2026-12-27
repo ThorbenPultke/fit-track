@@ -41,7 +41,7 @@ access to the Docker socket and thereby full control of the machine. To do witho
 `updater` service and update with `docker compose pull` and `docker compose up --detach`.
 
 A backup is made every day and before each update, in the folder `FIT_TRACK_BACKUPS`. Two weeks of
-daily backups are kept. **Copy the folder to another disk regularly.**
+daily backups are kept. **Copy the folder to another disk regularly**, or connect OneDrive.
 
 To go back to a backup, run this in the `deploy` folder, first without a name to list them:
 
@@ -51,6 +51,23 @@ docker compose exec updater node apps/updater/src/restore.ts <backup>
 
 The current state is saved first. Entries that are still on a phone or computer are sent again
 afterwards, so a restore brings back lost data but does not undo entries made since.
+
+### Backups in OneDrive
+
+Profile → Updates and backups → Connect OneDrive uploads every backup that is kept here, right after
+it is made. Fit-Track only gets access to its own folder, `Apps/<name of the application>`.
+
+Microsoft asks for an application ID, which you create once:
+
+1. Open [App registrations](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade)
+   and choose "New registration". Microsoft requires a directory for this; a free Azure account has one.
+2. Enter a name such as `Fit-Track` and select "Personal Microsoft accounts only".
+3. Under Authentication, set "Allow public client flows" to Yes and save.
+4. Copy the "Application (client) ID" into Fit-Track, then enter the code it shows at Microsoft.
+
+OneDrive keeps as many backups as the folder on the server. If that folder is lost, the copies stay.
+They are not encrypted by Fit-Track. To restore one, copy it from OneDrive into `FIT_TRACK_BACKUPS`
+and continue as above. Disconnecting deletes the sign-in from the server, but no files.
 
 ## Develop
 

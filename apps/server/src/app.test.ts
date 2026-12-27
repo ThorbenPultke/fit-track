@@ -58,4 +58,13 @@ it('says when there is no updater and refuses unknown actions', async () => {
   expect(status.statusCode).toBe(503);
   const unknown = await build().inject({ method: 'POST', url: '/api/updates/restore', headers });
   expect(unknown.statusCode).toBe(400);
+  const connect = (clientId: string) =>
+    build().inject({
+      method: 'POST',
+      url: '/api/updates/cloud-connect',
+      headers,
+      payload: { clientId },
+    });
+  expect((await connect('x/../update')).statusCode).toBe(400);
+  expect((await connect('12345678-90ab-4cde-8f01-234567890abc')).statusCode).toBe(503);
 });

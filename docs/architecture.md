@@ -150,13 +150,14 @@ flowchart TD
   F -->|no| H[Restore previous images and database]
 ```
 
-- The updater accepts "update to the latest published release" and nothing else: no image names, no commands.
+- For updates, it accepts "install the latest published release" and nothing else: no image names, no commands.
 - It offers a release only once its manifest is attached, which CI does last, after all images exist.
 - It replaces itself last, through a short-lived helper container.
 - PostgreSQL major upgrades and incompatible Compose changes are not automatic; the app shows instructions.
 - Every step is written to a journal first. After a crash or power cut the updater undoes the unfinished update when it starts.
-- Its Docker socket gives it full control of the machine. Only the API can reach it, and its requests carry no input.
+- Its Docker socket gives it full control of the machine. Only the API can reach it, and the only input it accepts is the application ID for OneDrive, a UUID.
 - It also makes a daily database backup with retention. Backups should be copied to another disk.
+- It can upload the backups to OneDrive (`onedrive.ts`), signed in with a device code and limited to the app's own folder. The retention rule is applied to the files in OneDrive, so losing the local folder deletes nothing there. The refresh token is stored in the `updater-state` volume.
 
 ### Releases
 

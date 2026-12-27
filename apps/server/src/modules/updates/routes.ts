@@ -35,6 +35,15 @@ export const updateRoutes: FastifyPluginAsyncZod<UpdateOptions> = async (app, { 
   });
 
   app.post(
+    '/updates/cloud-connect',
+    { schema: { body: z.object({ clientId: z.uuid().toLowerCase() }), response } },
+    async (request, reply) => {
+      const { status, body } = await ask(`/cloud-connect/${request.body.clientId}`, 'POST');
+      return reply.code(status as 200).send(body as never);
+    },
+  );
+
+  app.post(
     '/updates/:action',
     { schema: { params: z.object({ action: z.enum(updateActions) }), response } },
     async (request, reply) => {

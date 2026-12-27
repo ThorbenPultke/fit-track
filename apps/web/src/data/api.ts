@@ -85,6 +85,11 @@ export async function runUpdateAction(
   return parse(await request(`/updates/${action}`, 'POST', undefined, 60_000), updateStatusSchema);
 }
 
+export async function connectOneDrive(clientId: string): Promise<UpdateStatus> {
+  const response = await request('/updates/cloud-connect', 'POST', { clientId }, 60_000);
+  return parse(response, updateStatusSchema);
+}
+
 export function createTransport(profile: Profile): SyncTransport {
   return {
     async sync(body) {
