@@ -1,5 +1,5 @@
-import type { PlanExerciseFields, SetFields } from '@fit-track/contracts';
-import { supersetLinks, valuesOf } from '@fit-track/domain';
+import type { PlanExerciseFields } from '@fit-track/contracts';
+import { supersetLinks } from '@fit-track/domain';
 import { Ellipsis, Minus, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { ArrangeButtons } from '../../components/ArrangeButtons.tsx';
@@ -28,15 +28,6 @@ export function PlanExerciseCard({ item, items }: { item: PlanExercise; items: P
     void store.update('planExercises', id, change);
   const target = useDraft(fields.target, (value) => update({ target: value }));
   const note = useDraft(fields.note, (value) => update({ note: value }));
-  const planned: SetFields = {
-    ...valuesOf(fields),
-    workoutExerciseId: '',
-    position: 0,
-    kind: 'working',
-    note: '',
-    completedAt: null,
-    deletedAt: null,
-  };
 
   function remove() {
     setSheet(null);
@@ -101,7 +92,7 @@ export function PlanExerciseCard({ item, items }: { item: PlanExercise; items: P
           className="flex min-h-12 w-full items-center justify-between gap-3 border-t border-line px-4 text-left"
         >
           <span className="text-muted">{t.plannedValues}</span>
-          <span className="tabular-nums">{formatSet(planned, exercise, i18n)}</span>
+          <span className="tabular-nums">{formatSet(fields, exercise, i18n)}</span>
         </button>
       )}
       {fields.note && <p className="px-4 pb-3 text-sm text-muted">{fields.note}</p>}

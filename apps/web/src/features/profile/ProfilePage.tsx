@@ -27,9 +27,13 @@ export function ProfilePage() {
   return (
     <Page title={t.profile}>
       <RenameForm />
-      <Card className="mt-6">
+      <Card className="mt-6 divide-y divide-line">
         <Link to="/exercises" className="flex min-h-14 items-center justify-between px-4">
           {t.exercises}
+          <ChevronRight aria-hidden className="size-5 text-muted" />
+        </Link>
+        <Link to="/import" className="flex min-h-14 items-center justify-between px-4">
+          {t.importData}
           <ChevronRight aria-hidden className="size-5 text-muted" />
         </Link>
       </Card>

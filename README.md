@@ -27,6 +27,12 @@ Offline use needs HTTPS, provided by a reverse proxy in front of Fit-Track.
    exception for names that resolve to local addresses (DNS rebind protection).
 4. Open the address in Safari, tap Share, then "Add to Home Screen", and use the installed app.
 
+## Import from another app
+
+Profile → Import workouts reads a CSV file with one row per set, for example from RepCount, Strong
+or Hevy. Columns, units and exercises can be corrected in a preview. Importing a file again, or a
+newer export of the same app, only adds workouts that are missing.
+
 ## Updates and backups
 
 Profile → Updates and backups shows new releases. "Update" makes a backup, installs the release and

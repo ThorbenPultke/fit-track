@@ -4,6 +4,7 @@ import { ComingLater } from './features/ComingLater.tsx';
 import { CalendarPage } from './features/diary/CalendarPage.tsx';
 import { DiaryPage } from './features/diary/DiaryPage.tsx';
 import { ExercisesPage } from './features/exercises/ExercisesPage.tsx';
+import { ImportPage } from './features/import/ImportPage.tsx';
 import { PlanPage } from './features/plans/PlanPage.tsx';
 import { PlansPage } from './features/plans/PlansPage.tsx';
 import { ProfilePage } from './features/profile/ProfilePage.tsx';
@@ -19,6 +20,7 @@ const routeTree = root.addChildren([
   createRoute({ ...parent, path: '/exercises', component: ExercisesPage }),
   createRoute({ ...parent, path: '/workouts/$workoutId', component: WorkoutPage }),
   createRoute({ ...parent, path: '/plans', component: PlansPage }),
+  createRoute({ ...parent, path: '/import', component: ImportPage }),
   createRoute({ ...parent, path: '/plans/$planId', component: PlanPage }),
   createRoute({ ...parent, path: '/statistics', component: StatisticsPage }),
   createRoute({ ...parent, path: '/coach', component: CoachPage }),

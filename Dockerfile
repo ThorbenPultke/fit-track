@@ -9,6 +9,7 @@ COPY apps/updater/package.json apps/updater/
 COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/domain/package.json packages/domain/
+COPY packages/importers/package.json packages/importers/
 COPY packages/sync/package.json packages/sync/
 
 FROM manifests AS web-build

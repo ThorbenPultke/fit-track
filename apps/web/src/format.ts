@@ -1,5 +1,5 @@
-import type { ExerciseFields, SetFields } from '@fit-track/contracts';
-import { formatClock } from '@fit-track/domain';
+import type { ExerciseFields } from '@fit-track/contracts';
+import { formatClock, type SetValues } from '@fit-track/domain';
 import type { useI18n } from './i18n.ts';
 
 type I18n = ReturnType<typeof useI18n>;
@@ -17,7 +17,7 @@ export const formatWeight = (grams: number, locale: string, digits?: number) =>
 
 /** For example "80 kg × 8". Values that the exercise type does not use stay hidden. */
 export function formatSet(
-  set: SetFields,
+  set: SetValues,
   { metrics, loadMode }: Pick<ExerciseFields, 'metrics' | 'loadMode'>,
   { t, locale }: I18n,
 ): string {
