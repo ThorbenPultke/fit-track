@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/ThorbenPultke/fit-track/compare/v0.2.0...v0.3.0) (2026-12-27)
+
+
+### Features
+
+* track exercises, sets and rest times ([#5](https://github.com/ThorbenPultke/fit-track/issues/5)) ([382bf7d](https://github.com/ThorbenPultke/fit-track/commit/382bf7d69e4bc48317ecd56383d141e25c699557))
+
 ## [0.2.0](https://github.com/ThorbenPultke/fit-track/compare/v0.1.0...v0.2.0) (2026-12-27)
 
 
