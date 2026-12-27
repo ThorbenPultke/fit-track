@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/ThorbenPultke/fit-track/compare/v0.6.0...v0.7.0) (2026-12-27)
+
+
+### Features
+
+* add statistics ([#14](https://github.com/ThorbenPultke/fit-track/issues/14)) ([ab4c488](https://github.com/ThorbenPultke/fit-track/commit/ab4c488996fef61957946e12bd7d35d4918c1351))
+
 ## [0.6.0](https://github.com/ThorbenPultke/fit-track/compare/v0.5.0...v0.6.0) (2026-12-27)
 
 
