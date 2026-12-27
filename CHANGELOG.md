@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/ThorbenPultke/fit-track/compare/v0.1.0...v0.2.0) (2026-12-27)
+
+
+### Features
+
+* add offline workouts with sync between devices ([#3](https://github.com/ThorbenPultke/fit-track/issues/3)) ([60628a3](https://github.com/ThorbenPultke/fit-track/commit/60628a3461d1046cac25d7ad267cb9be2cb26e30))
+
 ## 0.1.0 (2026-12-27)
 
 
