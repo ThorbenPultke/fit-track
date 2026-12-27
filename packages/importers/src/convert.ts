@@ -43,6 +43,8 @@ export interface Conversion {
   exercises: ImportedExercise[];
   /** Rows that are left out. */
   problems: { line: number; reason: ImportProblem }[];
+  /** Sets whose weight was only the body weight. */
+  bodyWeightSets: number;
 }
 
 const GRAMS = { kg: 1000, lb: 453.59237 };
@@ -73,6 +75,7 @@ export function convert(
   const problems: Conversion['problems'] = [];
   const workouts = new Map<string, ImportedWorkout>();
   const exercises = new Map<string, ImportedExercise>();
+  const supported = new Set<ImportedSet>();
   const minutes = (field: ImportField) =>
     /\bmin/i.test(table.header[mapping[field] ?? -1] ?? '') ? 60 : 1;
 
@@ -124,18 +127,38 @@ export function convert(
       workout.entries.push(entry);
     }
     entry.sets.push(set.values);
+    if (set.assisted) supported.add(set.values);
 
-    const exercise = exercises.get(exerciseKey) ?? {
-      name: exerciseName,
-      category: cell('category').slice(0, 60),
-      metrics: [],
-      assisted: false,
-    };
-    exercise.assisted ||= set.assisted;
-    for (const metric of metricNames) {
-      if (set.values[metric] && !exercise.metrics.includes(metric)) exercise.metrics.push(metric);
+    if (!exercises.has(exerciseKey)) {
+      const category = cell('category').slice(0, 60);
+      exercises.set(exerciseKey, { name: exerciseName, category, metrics: [], assisted: false });
     }
-    exercises.set(exerciseKey, exercise);
+  }
+
+  const sorted = [...workouts.values()].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  const onlyBodyWeight = findBodyWeightSets(sorted, supported);
+  if (!options.keepBodyWeight) {
+    for (const [set, workout] of onlyBodyWeight) {
+      workout.bodyWeight ??= set.weight;
+      set.weight = 0;
+      supported.delete(set);
+    }
+  }
+  // Like in the app, a body weight applies until the next one is entered.
+  let latest: number | null = null;
+  for (const workout of sorted) latest = workout.bodyWeight ??= latest;
+
+  for (const { entries } of sorted) {
+    for (const { exercise: name, sets } of entries) {
+      const exercise = exercises.get(normalizeName(name));
+      if (!exercise) continue;
+      for (const set of sets) {
+        exercise.assisted ||= supported.has(set);
+        for (const metric of metricNames) {
+          if (set[metric] && !exercise.metrics.includes(metric)) exercise.metrics.push(metric);
+        }
+      }
+    }
   }
 
   // Some apps write 0 in every column that an exercise does not use.
@@ -148,10 +171,40 @@ export function convert(
     }
   }
   return {
-    workouts: [...workouts.values()].sort((a, b) => a.startedAt.localeCompare(b.startedAt)),
+    workouts: sorted,
     exercises: [...exercises.values()],
     problems,
+    bodyWeightSets: onlyBodyWeight.size,
   };
+}
+
+/**
+ * RepCount writes the body weight as the weight of exercises such as dips, and as negative weight
+ * for pull-ups. Read literally, that would be twice the body weight, or none at all.
+ */
+function findBodyWeightSets(workouts: ImportedWorkout[], supported: Set<ImportedSet>) {
+  const known = new Set(workouts.flatMap(({ bodyWeight }) => bodyWeight ?? []));
+  const lightest = Math.min(...known);
+  const byExercise = new Map<string, [ImportedSet, ImportedWorkout][]>();
+  for (const workout of workouts) {
+    for (const { exercise, sets } of workout.entries) {
+      const key = normalizeName(exercise);
+      const weighted = sets.flatMap((set): [ImportedSet, ImportedWorkout][] =>
+        set.weight ? [[set, workout]] : [],
+      );
+      byExercise.set(key, [...(byExercise.get(key) ?? []), ...weighted]);
+    }
+  }
+  const found = new Map<ImportedSet, ImportedWorkout>();
+  for (const sets of byExercise.values()) {
+    // A single match may be chance, such as a bench press with exactly the body weight.
+    const always = sets.every(([set]) => !supported.has(set) && known.has(set.weight ?? 0));
+    for (const [set, workout] of sets) {
+      // Support by the whole body weight would leave nothing to lift.
+      if (always || (supported.has(set) && (set.weight ?? 0) >= lightest)) found.set(set, workout);
+    }
+  }
+  return found;
 }
 
 function toGrams(text: string, { weightUnit }: ImportOptions): number | null | undefined {

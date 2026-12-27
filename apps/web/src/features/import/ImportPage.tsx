@@ -13,7 +13,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ChevronLeft, FileUp } from 'lucide-react';
 import { useId, useMemo, useState, type ReactNode } from 'react';
-import { Button, Card, Page, SectionTitle } from '../../components/ui.tsx';
+import { Button, Card, Page, SectionTitle, Switch } from '../../components/ui.tsx';
 import {
   NEW_EXERCISE,
   decodeText,
@@ -218,6 +218,14 @@ function Importer({ table, monthFirst }: { table: CsvTable; monthFirst: boolean 
             <option>m</option>
             <option>mi</option>
           </SelectRow>
+        )}
+        {conversion.bodyWeightSets > 0 && (
+          <Switch
+            label={t.importBodyWeight}
+            hint={t.importBodyWeightHint(conversion.bodyWeightSets)}
+            checked={!options.keepBodyWeight}
+            onChange={(checked) => setCorrected({ ...corrected, keepBodyWeight: !checked })}
+          />
         )}
       </Card>
 
