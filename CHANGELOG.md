@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/ThorbenPultke/fit-track/compare/v0.5.0...v0.6.0) (2026-12-27)
+
+
+### Features
+
+* import workouts from CSV files ([#12](https://github.com/ThorbenPultke/fit-track/issues/12)) ([e02c842](https://github.com/ThorbenPultke/fit-track/commit/e02c84289f93e4a75c6f59db2de751e92b1666bf))
+
 ## [0.5.0](https://github.com/ThorbenPultke/fit-track/compare/v0.4.0...v0.5.0) (2026-12-27)
 
 
