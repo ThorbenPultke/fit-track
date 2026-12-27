@@ -1,43 +1,32 @@
-import { healthSchema } from '@fit-track/contracts';
-import { useEffect, useState } from 'react';
+import type { Profile } from '@fit-track/contracts';
+import { RouterProvider } from '@tanstack/react-router';
+import { useCallback, useEffect, useState } from 'react';
+import { ToastProvider } from './components/toast.tsx';
+import { loadActiveProfile, storeActiveProfile } from './data/device.ts';
+import { ProfileChoice } from './features/profile/ProfileChoice.tsx';
+import { useI18n } from './i18n.ts';
+import { router } from './router.tsx';
+import { SessionProvider } from './session.tsx';
 
-type Connection = { state: 'checking' | 'offline' } | { state: 'online'; version: string };
-
-async function checkConnection(signal: AbortSignal): Promise<Connection> {
-  const response = await fetch('/api/health', { signal });
-  const health = healthSchema.parse(await response.json());
-  return health.status === 'ok'
-    ? { state: 'online', version: health.version }
-    : { state: 'offline' };
-}
-
-/** Placeholder until milestone 2 brings the real app shell. */
 export function App() {
-  const [connection, setConnection] = useState<Connection>({ state: 'checking' });
+  const { language } = useI18n();
+  const [profile, setProfile] = useState(loadActiveProfile);
 
   useEffect(() => {
-    const controller = new AbortController();
-    checkConnection(controller.signal)
-      .then(setConnection)
-      .catch(() => {
-        if (!controller.signal.aborted) setConnection({ state: 'offline' });
-      });
-    return () => controller.abort();
+    document.documentElement.lang = language;
+  }, [language]);
+
+  const choose = useCallback((next: Profile | null) => {
+    storeActiveProfile(next);
+    setProfile(next);
   }, []);
 
+  if (!profile) return <ProfileChoice onChoose={choose} />;
   return (
-    <main className="mx-auto max-w-lg px-4 pt-16">
-      <h1 className="text-4xl font-bold tracking-tight">Fit-Track</h1>
-      <section className="mt-6 rounded-3xl bg-surface p-5" role="status">
-        {connection.state === 'checking' && <p className="text-muted">Checking server…</p>}
-        {connection.state === 'offline' && <p>Server not reachable</p>}
-        {connection.state === 'online' && (
-          <>
-            <p className="font-semibold text-accent">Server connected</p>
-            <p className="text-sm text-muted">Version {connection.version}</p>
-          </>
-        )}
-      </section>
-    </main>
+    <SessionProvider key={profile.id} profile={profile} setProfile={choose}>
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
+    </SessionProvider>
   );
 }

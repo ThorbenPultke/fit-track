@@ -19,6 +19,7 @@ services:
       db:
         condition: service_healthy
     environment:
+      FIT_TRACK_HOSTS: ${FIT_TRACK_HOSTS:-localhost,127.0.0.1}
       PGHOST: db
       PGDATABASE: fit_track
       PGUSER: fit_track

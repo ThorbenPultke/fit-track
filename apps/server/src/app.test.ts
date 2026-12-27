@@ -1,23 +1,52 @@
 import { expect, it } from 'vitest';
 import { buildApp } from './app.ts';
+import type { Database } from './db/database.ts';
 
-it('reports a healthy server', async () => {
-  const app = buildApp({ version: '1.2.3', pingDatabase: async () => undefined });
-  const response = await app.inject('/api/health');
+const emptyDatabase = {
+  select: () => ({ from: () => ({ orderBy: async () => [] }) }),
+} as unknown as Database;
 
+function build(pingDatabase = async () => undefined) {
+  return buildApp({
+    db: emptyDatabase,
+    allowedHosts: ['fit.example.org'],
+    version: '1.2.3',
+    pingDatabase,
+  });
+}
+
+it('reports a healthy server on any host, for container health checks', async () => {
+  const response = await build().inject('/api/health');
   expect(response.statusCode).toBe(200);
   expect(response.json()).toEqual({ status: 'ok', database: 'up', version: '1.2.3' });
 });
 
 it('responds with 503 when the database is down', async () => {
-  const app = buildApp({
-    version: '1.2.3',
-    pingDatabase: async () => {
-      throw new Error('connection refused');
-    },
+  const app = build(async () => {
+    throw new Error('connection refused');
   });
   const response = await app.inject('/api/health');
-
   expect(response.statusCode).toBe(503);
   expect(response.json()).toMatchObject({ status: 'degraded', database: 'down' });
+});
+
+it.each([
+  ['the app itself', { host: 'fit.example.org', origin: 'https://fit.example.org' }, 200],
+  ['a request without origin', { host: 'fit.example.org:8080' }, 200],
+  ['another website', { host: 'fit.example.org', origin: 'https://evil.example' }, 403],
+  ['a sandboxed page', { host: 'fit.example.org', origin: 'null' }, 403],
+  ['a rebound host name', { host: 'evil.example' }, 403],
+])('handles %s', async (_name, headers, status) => {
+  const response = await build().inject({ url: '/api/profiles', headers });
+  expect(response.statusCode).toBe(status);
+});
+
+it('refuses plain text bodies', async () => {
+  const response = await build().inject({
+    method: 'PUT',
+    url: '/api/profiles/3f0c5a52-3f3a-4d55-9d5b-0a4b9a0f7f10',
+    headers: { host: 'fit.example.org', 'content-type': 'text/plain' },
+    body: '{"name":"x"}',
+  });
+  expect(response.statusCode).toBe(415);
 });

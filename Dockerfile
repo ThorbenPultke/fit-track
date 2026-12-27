@@ -7,6 +7,7 @@ COPY package.json package-lock.json ./
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
+COPY packages/sync/package.json packages/sync/
 
 FROM manifests AS web-build
 RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts --no-audit --no-fund
@@ -17,12 +18,13 @@ RUN npm run build
 
 FROM manifests AS server-deps
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
-  --workspace @fit-track/server --workspace @fit-track/contracts
+  --workspace @fit-track/server --workspace @fit-track/contracts --workspace @fit-track/sync
 
 FROM node:26-alpine AS server
 WORKDIR /app
 COPY --from=server-deps /app ./
 COPY packages/contracts/src packages/contracts/src
+COPY packages/sync/src packages/sync/src
 COPY apps/server/src apps/server/src
 COPY apps/server/migrations apps/server/migrations
 ARG APP_VERSION=dev

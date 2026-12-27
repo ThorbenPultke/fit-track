@@ -7,7 +7,12 @@ const database = openDatabase(config);
 await database.migrate();
 
 const app = buildApp(
-  { version: config.APP_VERSION, pingDatabase: database.ping },
+  {
+    db: database.db,
+    allowedHosts: config.FIT_TRACK_HOSTS,
+    version: config.APP_VERSION,
+    pingDatabase: database.ping,
+  },
   { logger: true },
 );
 app.addHook('onClose', () => database.close());

@@ -1,0 +1,42 @@
+import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
+import { AppShell } from './components/AppShell.tsx';
+import { ComingLater } from './features/ComingLater.tsx';
+import { DiaryPage } from './features/diary/DiaryPage.tsx';
+import { ProfilePage } from './features/profile/ProfilePage.tsx';
+import { WorkoutPage } from './features/workout/WorkoutPage.tsx';
+import { useI18n } from './i18n.ts';
+
+const root = createRootRoute({ component: AppShell });
+const parent = { getParentRoute: () => root };
+
+const routeTree = root.addChildren([
+  createRoute({ ...parent, path: '/', component: DiaryPage }),
+  createRoute({ ...parent, path: '/workouts/$workoutId', component: WorkoutPage }),
+  createRoute({ ...parent, path: '/plans', component: PlansPage }),
+  createRoute({ ...parent, path: '/statistics', component: StatisticsPage }),
+  createRoute({ ...parent, path: '/coach', component: CoachPage }),
+  createRoute({ ...parent, path: '/profile', component: ProfilePage }),
+]);
+
+export const router = createRouter({ routeTree, scrollRestoration: true });
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router;
+  }
+}
+
+function PlansPage() {
+  const { t } = useI18n();
+  return <ComingLater title={t.plans} text={t.comingLater} />;
+}
+
+function StatisticsPage() {
+  const { t } = useI18n();
+  return <ComingLater title={t.statistics} text={t.comingLater} />;
+}
+
+function CoachPage() {
+  const { t } = useI18n();
+  return <ComingLater title={t.coach} text={t.coachLater} />;
+}

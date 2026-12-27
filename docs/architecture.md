@@ -13,14 +13,15 @@ flowchart LR
     APP["iOS / Android, later<br/>Capacitor + SQLite"]
   end
   subgraph Host["Home server, Docker Compose"]
-    WEB["web<br/>Caddy: HTTPS, static files, /api proxy"]
+    WEB["web<br/>Caddy: static files, /api proxy"]
     API["api<br/>Node.js + Fastify"]
     DB[("db<br/>PostgreSQL")]
     UPD["updater<br/>backups and updates"]
   end
   GH["GitHub Releases + GHCR"]
-  PWA -->|HTTPS on LAN or VPN| WEB
-  APP -->|HTTPS on LAN or VPN| WEB
+  PWA -->|HTTPS on LAN or VPN| NGINX["Existing nginx<br/>HTTPS, on another machine"]
+  APP -->|HTTPS on LAN or VPN| NGINX
+  NGINX -->|HTTP on LAN| WEB
   WEB --> API
   API --> DB
   API -->|status, start update| UPD
@@ -29,18 +30,18 @@ flowchart LR
 
 ## 2. Decisions
 
-| Area          | Choice                                                   | Why                                                       |
-| ------------- | -------------------------------------------------------- | --------------------------------------------------------- |
-| Language      | TypeScript (strict), npm workspaces                      | One language and shared code across client and server     |
-| Runtime       | Node.js 26 LTS                                           | Long support window                                       |
-| API           | Fastify, Zod schemas, generated OpenAPI                  | Validated input, and a contract any future client can use |
-| Database      | PostgreSQL, Drizzle ORM and SQL migrations               | Typed queries, reviewable migrations                      |
-| Web           | React, Vite, Tailwind, Radix primitives, TanStack Router | Accessible components; works unchanged inside Capacitor   |
-| Local storage | Dexie (IndexedDB) behind a storage interface             | Can be replaced by SQLite in the phone apps               |
-| Phone apps    | Capacitor                                                | One UI codebase for web, iOS and Android                  |
-| Sync          | Small custom push/pull protocol                          | See section 5                                             |
-| HTTPS         | Caddy, Let's Encrypt via DNS challenge                   | Trusted by phones, no open ports                          |
-| Releases      | release-please, GHCR images                              | Version and notes come from conventional commits          |
+| Area          | Choice                                                   | Why                                                                     |
+| ------------- | -------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Language      | TypeScript (strict), npm workspaces                      | One language and shared code across client and server                   |
+| Runtime       | Node.js 26 LTS                                           | Long support window                                                     |
+| API           | Fastify, Zod schemas, generated OpenAPI                  | Validated input, and a contract any future client can use               |
+| Database      | PostgreSQL, Drizzle ORM and SQL migrations               | Typed queries, reviewable migrations                                    |
+| Web           | React, Vite, Tailwind, Radix primitives, TanStack Router | Accessible components; works unchanged inside Capacitor                 |
+| Local storage | Dexie (IndexedDB) behind a storage interface             | Can be replaced by SQLite in the phone apps                             |
+| Phone apps    | Capacitor                                                | One UI codebase for web, iOS and Android                                |
+| Sync          | Small custom push/pull protocol                          | See section 5                                                           |
+| HTTPS         | Existing nginx reverse proxy                             | Certificates are already managed there; Fit-Track needs none of its own |
+| Releases      | release-please, GHCR images                              | Version and notes come from conventional commits                        |
 
 Considered and rejected:
 
@@ -93,7 +94,9 @@ erDiagram
 
 ## 5. Sync
 
-Every synced row has a client-generated UUIDv7, a server revision, per-field change clocks and a deletion marker.
+Every synced row has a client-generated random UUID, a server revision and a change clock per field. Deleting sets an ordinary `deletedAt` field, so undo works like any other edit. Clocks combine device time with a counter, so a device with a wrong time still sorts its later changes after what it has already seen.
+
+The merge rule lives in `packages/sync` and is used by both server and clients. Its result does not depend on the order or number of times changes arrive.
 
 ```mermaid
 sequenceDiagram
@@ -110,15 +113,15 @@ sequenceDiagram
   S->>L: Apply and advance cursor
 ```
 
-| Problem                                 | Rule                                                                                                                        |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Connection drops after a push           | Mutation IDs make retries harmless                                                                                          |
-| Two devices edit the same row           | Latest change wins **per field**, so a note edited on the desktop cannot undo "finished" set on the phone                   |
-| Edit against delete                     | Delete wins; the UI offers undo straight after deletion                                                                     |
-| Concurrent writes skipped by the cursor | Revisions come from a per-profile counter locked inside the write transaction                                               |
-| One invalid change blocks everything    | It is set aside and shown in the sync status; the rest continues                                                            |
-| Old client after a server update        | The protocol is versioned and the server accepts the previous version; an outdated client keeps its data and asks to update |
-| Database restored from backup           | The server issues a new sync epoch; clients re-send what the backup lacks                                                   |
+| Problem                                 | Rule                                                                                                      |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Connection drops after a push           | Merging the same change twice has no effect, so retries are harmless                                      |
+| Two devices edit the same row           | Latest change wins **per field**, so a note edited on the desktop cannot undo "finished" set on the phone |
+| Edit against delete                     | The row stays deleted, because edits touch other fields; only undo restores it                            |
+| Concurrent writes skipped by the cursor | Revisions come from a per-profile counter locked inside the write transaction                             |
+| One invalid change blocks everything    | It is set aside and shown in the sync status; the rest continues                                          |
+| Old client after a server update        | Requests carry a protocol version; on a mismatch the client keeps its data and asks to update             |
+| Database restored from backup           | The restore must set a new `server_meta.sync_epoch`; clients then send all their rows again               |
 
 Sync runs after each change, on opening or returning to the app, and on a retry timer. It tests the server itself, since "online" on mobile data does not mean the home server is reachable. The first launch and creating a profile need the server; everything afterwards works offline.
 
@@ -127,9 +130,10 @@ Statistics and the recap are computed **on the client** by `packages/domain`, so
 ## 6. Deployment and security
 
 - `api` and `db` are on an internal Docker network without internet access. Only `web` publishes a port, and nothing is forwarded on the router.
-- Internet access is outbound only: certificate renewal and DNS for `web`, GitHub for `updater`.
+- Internet access is outbound only: GitHub for `updater`. Certificates are handled by nginx.
+- The nginx site must allow only LAN and VPN addresses, see `deploy/nginx.conf.example`.
 - **Profiles are not security.** Anyone on the network can open any profile. This follows from "no password" and is acceptable only on a trusted network.
-- With no login, a malicious website open in a browser at home could try to call the API. The API therefore checks `Host` and `Origin` against an allow-list.
+- With no login, a malicious website open in a browser at home could try to call the API. The API therefore checks `Host` and `Origin` against the names in `FIT_TRACK_HOSTS`.
 - A wildcard certificate keeps the server's exact hostname out of public certificate logs.
 
 ### Updates

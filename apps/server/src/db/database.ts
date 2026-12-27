@@ -29,3 +29,5 @@ export function openDatabase(config: Config) {
     close: () => client.end({ timeout: 5 }),
   };
 }
+
+export type Database = ReturnType<typeof openDatabase>['db'];

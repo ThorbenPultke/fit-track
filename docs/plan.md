@@ -1,12 +1,12 @@
 # Fit-Track implementation plan
 
-Status: approved, milestone 1 in progress (first published release outstanding). The technical design is in [architecture.md](architecture.md).
+Status: approved. Milestone 1 is released as 0.1.0; milestone 2 is built, with the test on a real iPhone outstanding. The technical design is in [architecture.md](architecture.md).
 
 ## 1. Where the requirements needed a challenge
 
 | Requirement                         | Issue                                                   | Plan                                                                                          |
 | ----------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Offline web app, local network only | Browsers require trusted HTTPS for offline apps         | Own domain, certificate via DNS challenge, no open ports                                      |
+| Offline web app, local network only | Browsers require trusted HTTPS for offline apps         | The existing nginx reverse proxy provides HTTPS; no open ports                                |
 | Sync when back home                 | iOS does not run web apps in the background             | Sync starts when the app is opened; a visible status shows unsynced changes                   |
 | Rest timer                          | A locked iPhone suspends web apps, so no reliable alarm | The timer stays accurate and keeps the screen on; lock-screen alerts come with the native app |
 | Local data on the phone             | iOS may clear website data                              | Prompt to install to the Home Screen, request persistent storage, sync early                  |
@@ -104,8 +104,7 @@ RepCount's column format is not documented, so the importer uses configurable ma
 | What                                                                                                    | When                                  |
 | ------------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | Send the RepCount request                                                                               | Now, because the reply may take weeks |
-| Whether the GitHub repository is public or private                                                      | Milestone 1                           |
-| Domain name and DNS provider                                                                            | Milestone 2                           |
+| nginx site from `deploy/nginx.conf.example` and a DNS name pointing to the nginx LAN address            | Milestone 2                           |
 | Router exception if it blocks public names pointing to local addresses (FRITZ!Box does this by default) | Milestone 2                           |
 | A RepCount export file                                                                                  | Milestone 6                           |
 

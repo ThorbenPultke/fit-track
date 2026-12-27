@@ -83,5 +83,5 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - run: ./scripts/release-manifest "${GITHUB_REPOSITORY,,}" "$VERSION" > release-manifest.json
-      - run: gh release upload "$TAG" deploy/compose.yml deploy/.env.example --clobber
+      - run: gh release upload "$TAG" deploy/compose.yml deploy/.env.example deploy/nginx.conf.example --clobber
       - run: gh release upload "$TAG" release-manifest.json --clobber
