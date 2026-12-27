@@ -331,3 +331,47 @@ it('keeps the body weight when an older client edits the workout', async () => {
     bodyWeight: 80_000,
   });
 });
+
+it('syncs plans and the plan fields of a workout', async () => {
+  const profileId = await createProfile();
+  const phone = device();
+  const desktop = device();
+  const planId = randomUUID();
+  const rows = {
+    plans: { name: 'Push', note: '', position: 1, prefill: 'latest', deletedAt: null },
+    planExercises: {
+      planId,
+      exerciseId: randomUUID(),
+      position: 2.5,
+      setCount: 4,
+      target: '8–10',
+      note: '',
+      supersetId: randomUUID(),
+      weight: 60_000,
+      reps: 10,
+      duration: null,
+      distance: null,
+      kcal: null,
+      deletedAt: null,
+    },
+    workouts: { ...emptyWorkout, bodyWeight: null, planId },
+    workoutExercises: {
+      workoutId: randomUUID(),
+      exerciseId: randomUUID(),
+      position: 1,
+      note: '',
+      target: '8–10',
+      supersetId: randomUUID(),
+      deletedAt: null,
+    },
+  };
+  const ids = Object.entries(rows).map(([table, fields]) => {
+    const id = randomUUID();
+    phone.write(table, id, fields);
+    return [id, fields] as const;
+  });
+  await synchronize(phone, transport(profileId));
+  await synchronize(desktop, transport(profileId));
+  expect(phone.rejected).toEqual([]);
+  for (const [id, fields] of ids) expect(desktop.rows.get(id)?.fields).toEqual(fields);
+});

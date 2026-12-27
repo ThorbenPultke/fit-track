@@ -15,6 +15,7 @@ import {
   type Entry,
   type WorkoutRow,
 } from '../../data/workouts.ts';
+import { planFromWorkout } from '../../data/plans.ts';
 import { useI18n } from '../../i18n.ts';
 import { useSession } from '../../session.tsx';
 import { DiaryList } from '../diary/DiaryList.tsx';
@@ -118,6 +119,11 @@ function WorkoutEditor({ workout, entries }: { workout: WorkoutRow; entries: Ent
     await navigate({ to: '/' });
   }
 
+  async function saveAsPlan() {
+    const planId = await planFromWorkout(store, fields.name || t.untitled, entries);
+    await navigate({ to: '/plans/$planId', params: { planId } });
+  }
+
   function remove() {
     stopTimer();
     update({ deletedAt: new Date().toISOString() });
@@ -193,8 +199,17 @@ function WorkoutEditor({ workout, entries }: { workout: WorkoutRow; entries: Ent
           />
         </label>
       </Card>
-      <Card className="mt-6">
-        <Button variant="danger" className="w-full" onClick={remove}>
+      <Card className="mt-6 divide-y divide-line">
+        {entries.length > 0 && (
+          <Button
+            variant="plain"
+            className="w-full rounded-none!"
+            onClick={() => void saveAsPlan()}
+          >
+            {t.saveAsPlan}
+          </Button>
+        )}
+        <Button variant="danger" className="w-full rounded-none!" onClick={remove}>
           {t.deleteWorkout}
         </Button>
       </Card>

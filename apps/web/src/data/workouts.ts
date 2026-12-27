@@ -1,6 +1,20 @@
-import type { ExerciseFields, SetFields, WorkoutFields } from '@fit-track/contracts';
-import { byPosition, nextPosition, summarize } from '@fit-track/domain';
+import type {
+  ExerciseFields,
+  SetFields,
+  WorkoutExerciseFields,
+  WorkoutFields,
+} from '@fit-track/contracts';
+import {
+  byPosition,
+  nextPosition,
+  noValues,
+  suggestSets,
+  summarize,
+  valuesOf,
+  type SuggestedSet,
+} from '@fit-track/domain';
 import { change, type Change, type LocalRow, type LocalStore } from './local-store.ts';
+import type { Plan } from './plans.ts';
 
 export type SetRow = LocalRow<'sets'>;
 export type WorkoutRow = LocalRow<'workouts'>;
@@ -83,46 +97,76 @@ export async function lastPerformance(
   return null;
 }
 
-export async function startWorkout(store: LocalStore): Promise<string> {
+async function newWorkout(store: LocalStore, fields: Partial<WorkoutFields>): Promise<Change> {
   const latest = await store.db.workouts
     .orderBy('fields.startedAt')
     .reverse()
     .filter((row) => exists(row) && row.fields.bodyWeight != null)
     .first();
-  return store.create('workouts', {
+  return change('workouts', crypto.randomUUID(), {
     name: '',
     note: '',
     startedAt: now(),
     endedAt: null,
     bodyWeight: latest?.fields.bodyWeight ?? null,
+    planId: null,
     deletedAt: null,
+    ...fields,
   });
 }
 
-const emptySet = {
-  kind: 'working',
-  weight: null,
-  reps: null,
-  duration: null,
-  distance: null,
-  kcal: null,
-} as const;
+export async function startWorkout(store: LocalStore): Promise<string> {
+  const workout = await newWorkout(store, {});
+  await store.write([workout]);
+  return workout.rowId;
+}
 
-function suggestedSet(
-  workoutExerciseId: string,
-  position: number,
-  from: Pick<SetFields, keyof typeof emptySet>,
-): Change {
-  const { kind, weight, reps, duration, distance, kcal } = from;
+/** Starts a workout as a copy of the plan, with suggested values for every set. */
+export async function startPlan(store: LocalStore, plan: Plan): Promise<string> {
+  const { name, prefill } = plan.row.fields;
+  const workout = await newWorkout(store, { name, planId: plan.row.id });
+  const reference = { id: workout.rowId, startedAt: now() };
+  const exercises = await Promise.all(
+    plan.exercises.map(async ({ row: { fields } }) => {
+      const last = await lastPerformance(store, fields.exerciseId, reference);
+      const suggestions = suggestSets(last?.sets.map((set) => set.fields) ?? [], {
+        prefill,
+        setCount: fields.setCount,
+        values: valuesOf(fields),
+      });
+      return newEntry(workout.rowId, fields, suggestions);
+    }),
+  );
+  await store.write([workout, ...exercises.flat()]);
+  return workout.rowId;
+}
+
+function newEntry(
+  workoutId: string,
+  from: Pick<WorkoutExerciseFields, 'exerciseId' | 'position'> & Partial<WorkoutExerciseFields>,
+  suggestions: SuggestedSet[],
+): Change[] {
+  const id = crypto.randomUUID();
+  return [
+    change('workoutExercises', id, {
+      workoutId,
+      exerciseId: from.exerciseId,
+      position: from.position,
+      note: from.note ?? '',
+      target: from.target || null,
+      supersetId: from.supersetId ?? null,
+      deletedAt: null,
+    }),
+    ...suggestions.map((set, index) => suggestedSet(id, index + 1, set)),
+  ];
+}
+
+function suggestedSet(workoutExerciseId: string, position: number, from: SuggestedSet): Change {
   return change('sets', crypto.randomUUID(), {
     workoutExerciseId,
     position,
-    kind,
-    weight,
-    reps,
-    duration,
-    distance,
-    kcal,
+    kind: from.kind,
+    ...valuesOf(from),
     note: '',
     completedAt: null,
     deletedAt: null,
@@ -143,19 +187,9 @@ export async function addExercises(
   const first = nextPosition(existing);
   const changes = await Promise.all(
     exerciseIds.map(async (exerciseId, index) => {
-      const id = crypto.randomUUID();
       const last = await lastPerformance(store, exerciseId, workout);
-      const suggestions = last ? last.sets.map((set) => set.fields) : [emptySet];
-      return [
-        change('workoutExercises', id, {
-          workoutId: workout.id,
-          exerciseId,
-          position: first + index,
-          note: '',
-          deletedAt: null,
-        }),
-        ...suggestions.map((set, at) => suggestedSet(id, at + 1, set)),
-      ];
+      const suggestions = suggestSets(last?.sets.map((set) => set.fields) ?? []);
+      return newEntry(workout.id, { exerciseId, position: first + index }, suggestions);
     }),
   );
   await store.write(changes.flat());
@@ -163,9 +197,10 @@ export async function addExercises(
 
 /** Adds a set with the values of the one before. */
 export async function addSet(store: LocalStore, { row, sets }: Entry) {
-  const last = sets.at(-1)?.fields ?? emptySet;
-  const kind = last.kind === 'drop' ? 'drop' : 'working';
-  await store.write([suggestedSet(row.id, nextPosition(sets), { ...last, kind })]);
+  const last = sets.at(-1)?.fields;
+  const values = last ? valuesOf(last) : noValues;
+  const kind = last?.kind === 'drop' ? 'drop' : 'working';
+  await store.write([suggestedSet(row.id, nextPosition(sets), { ...values, kind })]);
 }
 
 /** Whether a set has enough values to be confirmed with one tap. */
@@ -193,13 +228,19 @@ export async function finishWorkout(
   entries: Entry[],
   { endedAt, confirmOpen }: { endedAt: string; confirmOpen: boolean },
 ) {
+  const planId = (await store.db.workouts.get(workoutId))?.fields.planId;
+  const planned = planId
+    ? await store.db.planExercises.where('fields.planId').equals(planId).toArray()
+    : [];
+  const plannedNotes = new Set(planned.map((row) => row.fields.note));
   const changes = entries.flatMap(({ row, exercise, sets }) => {
+    const ownNote = row.fields.note !== '' && !plannedNotes.has(row.fields.note);
     const open = sets.filter((set) => set.fields.completedAt === null);
     const confirmed = confirmOpen
       ? open.filter((set) => isFilled(set.fields, exercise?.fields.metrics ?? []))
       : [];
-    // An exercise that was skipped leaves with its suggestions, unless it has a note.
-    const skipped = open.length === sets.length && confirmed.length === 0 && !row.fields.note;
+    // An exercise that was skipped leaves with its suggestions, unless a note was written.
+    const skipped = open.length === sets.length && confirmed.length === 0 && !ownNote;
     return [
       ...confirmed.map((set) => change('sets', set.id, { completedAt: endedAt })),
       ...open
