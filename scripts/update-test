@@ -94,19 +94,15 @@ compose up --detach --wait --quiet-pull --pull missing >"$log" 2>&1
 expect 'containers after "compose up"' "$(compose ps -q | sort)" "$before"
 step 'Compose accepts the result'
 
-wipe='const sql = require(\"postgres\").default(); sql`TRUNCATE profiles CASCADE`.then(() => console.log(\"data is gone\"))'
+# The failing query leaves a trace in the log of the database, which outlives this release.
+wipe='const sql = require(\"postgres\").default(); sql`TRUNCATE profiles CASCADE`.then(() => sql`SELECT '"'data is gone'"'::int`).catch(() => 0)'
 broken="CMD [\"node\", \"-e\", \"$wipe.then(() => process.exit(1))\"]"
 hanging="CMD [\"node\", \"-e\", \"$wipe\"]"
 publish 9.0.2 "$broken"
 press check
 press update
-wiped=
-for _ in $(seq 100); do
-  docker logs "$(compose ps -q api)" 2>&1 | grep -q 'data is gone' && wiped=yes && break
-  sleep .2
-done
-[ -n "$wiped" ] || fail 'the broken release did not destroy anything'
 wait_result 9.0.2 rolled_back
+grep -q 'data is gone' <<<"$(compose logs db)" || fail 'the broken release did not destroy anything'
 expect version "$(curl -fsS "$api/health" | jq -r .version)" 9.0.1
 expect profiles "$(names)" Ada
 step 'the broken release is rolled back without losing data'
@@ -122,7 +118,7 @@ docker kill "$(compose ps -q updater)" >/dev/null
 expect 'profiles after the crash' "$(count)" 0
 docker start "$(compose ps -aq updater)" >/dev/null
 wait_result 9.0.3 rolled_back
-compose logs updater | grep -q 'Found an unfinished update' || fail 'the update was not interrupted'
+grep -q 'Found an unfinished update' <<<"$(compose logs updater)" || fail 'the update was not interrupted'
 expect version "$(curl -fsS "$api/health" | jq -r .version)" 9.0.1
 expect profiles "$(names)" Ada
 step 'an interrupted update is undone'

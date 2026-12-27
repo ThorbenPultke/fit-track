@@ -45,14 +45,7 @@ inBackground('Recovery', async () => {
 });
 setInterval(() => inBackground('Check', () => updater.check()), 6 * HOUR);
 
-const backUp = () =>
-  inBackground('Daily backup', async () => {
-    try {
-      await updater.dailyBackup();
-    } catch (error) {
-      if (!(error instanceof BusyError)) throw error;
-    }
-  });
+const backUp = () => inBackground('Daily backup', () => updater.dailyBackup());
 // Gives the other containers time to start.
 setTimeout(backUp, 60_000);
 setInterval(backUp, HOUR / 2);

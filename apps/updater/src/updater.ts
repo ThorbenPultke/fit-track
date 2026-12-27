@@ -16,7 +16,7 @@ export class Updater {
   private readonly state: StateFile;
   private readonly config: Config;
   private readonly project: string;
-  private busy = false;
+  private queue: Promise<void> = Promise.resolve();
   private phase: UpdateStatus['phase'] = null;
   private release: Release | null = null;
   private checkFailed = false;
@@ -98,8 +98,9 @@ export class Updater {
 
   /** Installs the latest release. Resolves when it runs or the old version is back. */
   async update(): Promise<void> {
+    if (this.phase) throw new BusyError('An update is already running');
+    this.phase = 'download';
     await this.exclusive(async () => {
-      this.phase = 'download';
       await this.check();
       const { action } = await this.status();
       const manifest = this.release?.manifest;
@@ -113,6 +114,8 @@ export class Updater {
       }
       this.phase = null;
       if (this.state.get().last?.result === 'updated') await this.replaceMyself(manifest);
+    }).finally(() => {
+      this.phase = null;
     });
   }
 
@@ -233,15 +236,11 @@ export class Updater {
     return this.docker.inspect(current.Id);
   }
 
-  private async exclusive(work: () => Promise<void>) {
-    if (this.busy) throw new BusyError('Another task is running');
-    this.busy = true;
-    try {
-      await work();
-    } finally {
-      this.busy = false;
-      this.phase = null;
-    }
+  /** Runs one task after the other, for example an update after a daily backup. */
+  private exclusive(work: () => Promise<void>): Promise<void> {
+    const task = this.queue.then(work);
+    this.queue = task.catch(() => undefined);
+    return task;
   }
 }
 
