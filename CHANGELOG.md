@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/ThorbenPultke/fit-track/compare/v0.8.1...v0.9.0) (2026-12-27)
+
+
+### Features
+
+* add the category Stability ([#20](https://github.com/ThorbenPultke/fit-track/issues/20)) ([f9e84a3](https://github.com/ThorbenPultke/fit-track/commit/f9e84a32d23b1ffe0603feddad77472a28e4b8bb))
+
 ## [0.8.1](https://github.com/ThorbenPultke/fit-track/compare/v0.8.0...v0.8.1) (2026-12-27)
 
 
