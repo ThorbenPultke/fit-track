@@ -1,6 +1,6 @@
 # Fit-Track implementation plan
 
-Status: approved. Milestones 1 and 2 are released as 0.2.0. Milestone 3 is built; tracking a real gym session with it is outstanding. The technical design is in [architecture.md](architecture.md).
+Status: approved. Milestones 1 to 4 are released. The technical design is in [architecture.md](architecture.md).
 
 ## 1. Where the requirements needed a challenge
 

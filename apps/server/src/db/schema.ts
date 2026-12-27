@@ -1,4 +1,4 @@
-import type { LoadMode, Metric, SetKind } from '@fit-track/contracts';
+import type { LoadMode, Metric, Prefill, SetKind } from '@fit-track/contracts';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -63,6 +63,7 @@ export const workouts = pgTable(
     startedAt: instant('started_at').notNull(),
     endedAt: instant('ended_at'),
     bodyWeight: integer('body_weight'),
+    planId: uuid('plan_id'),
   },
   (table) => [index('workouts_profile_rev').on(table.profileId, table.rev)],
 );
@@ -95,9 +96,20 @@ export const workoutExercises = pgTable(
     exerciseId: uuid('exercise_id').notNull(),
     position: doublePrecision().notNull(),
     note: text().notNull(),
+    target: text(),
+    supersetId: uuid('superset_id'),
   },
   (table) => [index('workout_exercises_profile_rev').on(table.profileId, table.rev)],
 );
+
+/** Values of a performed or planned set, in grams, seconds and metres. */
+const valueColumns = () => ({
+  weight: integer(),
+  reps: integer(),
+  duration: integer(),
+  distance: integer(),
+  kcal: integer(),
+});
 
 export const sets = pgTable(
   'sets',
@@ -106,13 +118,37 @@ export const sets = pgTable(
     workoutExerciseId: uuid('workout_exercise_id').notNull(),
     position: doublePrecision().notNull(),
     kind: text().$type<SetKind>().notNull(),
-    weight: integer(),
-    reps: integer(),
-    duration: integer(),
-    distance: integer(),
-    kcal: integer(),
+    ...valueColumns(),
     note: text().notNull(),
     completedAt: instant('completed_at'),
   },
   (table) => [index('sets_profile_rev').on(table.profileId, table.rev)],
+);
+
+export const plans = pgTable(
+  'plans',
+  {
+    ...syncColumns(),
+    name: text().notNull(),
+    note: text().notNull(),
+    position: doublePrecision().notNull(),
+    prefill: text().$type<Prefill>().notNull(),
+  },
+  (table) => [index('plans_profile_rev').on(table.profileId, table.rev)],
+);
+
+export const planExercises = pgTable(
+  'plan_exercises',
+  {
+    ...syncColumns(),
+    planId: uuid('plan_id').notNull(),
+    exerciseId: uuid('exercise_id').notNull(),
+    position: doublePrecision().notNull(),
+    setCount: integer('set_count').notNull(),
+    target: text().notNull(),
+    note: text().notNull(),
+    supersetId: uuid('superset_id'),
+    ...valueColumns(),
+  },
+  (table) => [index('plan_exercises_profile_rev').on(table.profileId, table.rev)],
 );

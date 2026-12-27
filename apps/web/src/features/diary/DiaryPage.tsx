@@ -1,10 +1,13 @@
 import { Link, useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
 import { CalendarDays, Plus } from 'lucide-react';
 import { SyncIndicator } from '../../components/SyncIndicator.tsx';
 import { Page } from '../../components/ui.tsx';
-import { startWorkout } from '../../data/workouts.ts';
+import { loadPlans, type Plan } from '../../data/plans.ts';
+import { startPlan, startWorkout } from '../../data/workouts.ts';
 import { useI18n } from '../../i18n.ts';
 import { useSession } from '../../session.tsx';
+import { StartSheet } from '../plans/StartSheet.tsx';
 import { DiaryList } from './DiaryList.tsx';
 
 export function DiaryPage() {
@@ -12,8 +15,17 @@ export function DiaryPage() {
   const { store } = useSession();
   const navigate = useNavigate();
 
-  async function start() {
-    const workoutId = await startWorkout(store);
+  const [plans, setPlans] = useState<Plan[] | null>(null);
+
+  async function choose() {
+    const found = await loadPlans(store);
+    const usable = found.filter((plan) => plan.exercises.length > 0);
+    if (usable.length > 0) setPlans(usable);
+    else await start(null);
+  }
+
+  async function start(plan: Plan | null) {
+    const workoutId = plan ? await startPlan(store, plan) : await startWorkout(store);
     await navigate({ to: '/workouts/$workoutId', params: { workoutId } });
   }
 
@@ -32,7 +44,7 @@ export function DiaryPage() {
           <button
             type="button"
             aria-label={t.startWorkout}
-            onClick={() => void start()}
+            onClick={() => void choose()}
             className="grid size-12 place-items-center rounded-full bg-accent text-on-accent active:scale-95"
           >
             <Plus aria-hidden className="size-6" />
@@ -44,6 +56,13 @@ export function DiaryPage() {
         <SyncIndicator />
       </div>
       <DiaryList />
+      {plans && (
+        <StartSheet
+          plans={plans}
+          onStart={(plan) => void start(plan)}
+          onClose={() => setPlans(null)}
+        />
+      )}
     </Page>
   );
 }

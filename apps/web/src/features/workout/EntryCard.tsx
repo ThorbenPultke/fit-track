@@ -1,5 +1,5 @@
 import type { SetFields } from '@fit-track/contracts';
-import { movedPosition } from '@fit-track/domain';
+import { supersetLinks, valuesOf } from '@fit-track/domain';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Check, Ellipsis, Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -12,6 +12,7 @@ import { addSet, isFilled, lastPerformance, type Entry, type SetRow } from '../.
 import { formatSet } from '../../format.ts';
 import { useI18n } from '../../i18n.ts';
 import { useSession } from '../../session.tsx';
+import { ArrangeButtons } from '../../components/ArrangeButtons.tsx';
 import { ExerciseForm } from '../exercises/ExerciseForm.tsx';
 import { SetSheet } from './SetSheet.tsx';
 
@@ -32,6 +33,10 @@ export function EntryCard(props: {
   const [menu, setMenu] = useState<'options' | 'exercise' | null>(null);
   const { exerciseId, note } = entry.row.fields;
   const exercise = entry.exercise?.fields;
+  const links = supersetLinks(
+    entries.map((other) => other.row),
+    entries.indexOf(entry),
+  );
   const tracking = exercise ?? { ...fallback, metrics: [...fallback.metrics] };
   const name = exercise?.name ?? t.unknownExercise;
   const last = useLiveQuery(
@@ -43,8 +48,21 @@ export function EntryCard(props: {
     void store.update('sets', set.id, fields);
 
   function confirm(set: SetRow, fields: Partial<SetFields> = {}) {
-    update(set, { ...fields, completedAt: new Date().toISOString() });
-    if (workout.running) {
+    const values = valuesOf({ ...set.fields, ...fields });
+    // Following sets without any values take over the ones just entered.
+    const empty = entry.sets
+      .slice(entry.sets.indexOf(set) + 1)
+      .filter(
+        (next) =>
+          next.fields.completedAt === null &&
+          Object.values(valuesOf(next.fields)).every((value) => value === null),
+      );
+    void store.write([
+      change('sets', set.id, { ...fields, completedAt: new Date().toISOString() }),
+      ...empty.map((next) => change('sets', next.id, values)),
+    ]);
+    // In a superset the rest comes after the last exercise.
+    if (workout.running && !links.next) {
       restTimer.start(workout.id, exercise?.restSeconds ?? DEFAULT_REST_SECONDS);
     }
   }
@@ -73,10 +91,17 @@ export function EntryCard(props: {
   const edited = entry.sets[editedIndex];
 
   return (
-    <section aria-label={name} className="mt-4 overflow-hidden rounded-3xl bg-surface">
+    <section
+      aria-label={name}
+      className={`overflow-hidden rounded-3xl bg-surface ${links.previous ? 'mt-1' : 'mt-4'} ${links.previous || links.next ? 'border-l-4 border-accent' : ''}`}
+    >
       <header className="flex items-start gap-2 pt-2 pr-2 pl-4">
         <div className="min-w-0 flex-1 pt-2">
+          {links.next && !links.previous && (
+            <p className="text-sm font-semibold text-accent">{t.superset}</p>
+          )}
           <h2 className="text-lg font-bold break-words">{name}</h2>
+          {entry.row.fields.target && <p className="font-medium">{entry.row.fields.target}</p>}
           {last && (
             <p className="line-clamp-2 text-sm text-muted">
               {t.lastTime(
@@ -226,26 +251,6 @@ function EntryOptions(props: {
     entry.row.fields.note,
     (value) => void store.update('workoutExercises', entry.row.id, { note: value }),
   );
-  const rows = entries.map((other) => other.row);
-  const index = rows.findIndex((row) => row.id === entry.row.id);
-
-  const move = (direction: -1 | 1, label: string) => {
-    const position = movedPosition(rows, index, direction);
-    return (
-      <Button
-        variant="plain"
-        className="w-full rounded-none! text-left"
-        disabled={position === null}
-        onClick={() => {
-          if (position !== null) void store.update('workoutExercises', entry.row.id, { position });
-          onClose();
-        }}
-      >
-        {label}
-      </Button>
-    );
-  };
-
   return (
     <Sheet title={name} onClose={onClose}>
       <textarea
@@ -257,8 +262,13 @@ function EntryOptions(props: {
         {...note}
       />
       <Card className="mt-4 divide-y divide-line">
-        {move(-1, t.moveUp)}
-        {move(1, t.moveDown)}
+        <ArrangeButtons
+          table="workoutExercises"
+          rows={entries.map((other) => other.row)}
+          index={entries.indexOf(entry)}
+          supersets
+          onDone={onClose}
+        />
         {entry.exercise && (
           <Button variant="plain" className="w-full rounded-none! text-left" onClick={onEdit}>
             {t.editExercise}

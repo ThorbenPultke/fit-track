@@ -18,6 +18,8 @@ export const workoutFieldsSchema = z.strictObject({
   endedAt: instant.nullable(),
   /** Grams. Added after the first release, so rows from older clients may lack it. */
   bodyWeight: grams.nullable().optional(),
+  /** The plan it was started from. The workout is a copy, so later plan edits do not change it. */
+  planId: z.uuid().nullable().optional(),
   deletedAt: instant.nullable(),
 });
 
@@ -56,6 +58,10 @@ export const workoutExerciseFieldsSchema = z.strictObject({
   exerciseId: z.uuid(),
   position: z.number(),
   note: text(5000),
+  /** For example "8–10 reps", copied from the plan. */
+  target: text(120).optional().nullable(),
+  /** Neighbouring exercises with the same id are done as a superset. */
+  supersetId: z.uuid().nullable().optional(),
   deletedAt: instant.nullable(),
 });
 
@@ -84,6 +90,39 @@ export const setFieldsSchema = z.strictObject({
 
 export type SetFields = z.infer<typeof setFieldsSchema>;
 
+export const prefills = ['latest', 'plan'] as const;
+export type Prefill = (typeof prefills)[number];
+
+export const planFieldsSchema = z.strictObject({
+  name: text(120),
+  note: text(5000),
+  position: z.number(),
+  /** Whether suggested values come from the latest workout or from the plan. */
+  prefill: z.enum(prefills),
+  deletedAt: instant.nullable(),
+});
+
+export type PlanFields = z.infer<typeof planFieldsSchema>;
+
+export const planExerciseFieldsSchema = z.strictObject({
+  planId: z.uuid(),
+  exerciseId: z.uuid(),
+  position: z.number(),
+  setCount: z.number().int().min(1).max(20),
+  target: text(120),
+  note: text(5000),
+  supersetId: z.uuid().nullable(),
+  /** Planned values of each set. */
+  weight: setFieldsSchema.shape.weight,
+  reps: setFieldsSchema.shape.reps,
+  duration: setFieldsSchema.shape.duration,
+  distance: setFieldsSchema.shape.distance,
+  kcal: setFieldsSchema.shape.kcal,
+  deletedAt: instant.nullable(),
+});
+
+export type PlanExerciseFields = z.infer<typeof planExerciseFieldsSchema>;
+
 /**
  * Every synced table and the fields a client may write. Fields added to an existing table must be
  * optional, because older clients keep sending rows without them.
@@ -94,6 +133,8 @@ export const syncTables = {
   workouts: workoutFieldsSchema,
   workoutExercises: workoutExerciseFieldsSchema,
   sets: setFieldsSchema,
+  plans: planFieldsSchema,
+  planExercises: planExerciseFieldsSchema,
 } as const;
 
 export type SyncTableName = keyof typeof syncTables;

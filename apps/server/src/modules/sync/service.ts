@@ -15,6 +15,8 @@ import type { Database } from '../../db/database.ts';
 import {
   categories,
   exercises,
+  planExercises,
+  plans,
   profiles,
   serverMeta,
   sets,
@@ -32,6 +34,8 @@ const tables: Record<SyncTableName, SyncedTable> = {
   workouts,
   workoutExercises,
   sets,
+  plans,
+  planExercises,
 };
 
 export type SyncResult =

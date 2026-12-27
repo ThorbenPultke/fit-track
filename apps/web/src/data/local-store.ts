@@ -13,7 +13,7 @@ import {
   type SyncState,
   type SyncStorage,
 } from '@fit-track/sync';
-import Dexie, { type Table } from 'dexie';
+import Dexie, { type Table, type Transaction } from 'dexie';
 
 export interface LocalRow<T extends SyncTableName = SyncTableName> {
   id: string;
@@ -57,6 +57,8 @@ class ProfileDatabase extends Dexie {
   declare workouts: Table<LocalRow<'workouts'>, string>;
   declare workoutExercises: Table<LocalRow<'workoutExercises'>, string>;
   declare sets: Table<LocalRow<'sets'>, string>;
+  declare plans: Table<LocalRow<'plans'>, string>;
+  declare planExercises: Table<LocalRow<'planExercises'>, string>;
   declare outbox: Table<OutboxEntry, number>;
   declare rejected: Table<RejectedChange, string>;
   declare meta: Table<Meta, string>;
@@ -69,7 +71,10 @@ class ProfileDatabase extends Dexie {
       rejected: 'id',
       meta: 'key',
     });
-    // Version 1 skipped changes in tables it did not know, so everything is fetched once more.
+    // Older versions skip changes in tables they do not know, so an update that adds tables
+    // fetches everything once more.
+    const fetchAgain = (tx: Transaction) =>
+      tx.table<Meta>('meta').toCollection().modify({ cursor: 0 });
     this.version(2)
       .stores({
         categories: 'id',
@@ -77,7 +82,8 @@ class ProfileDatabase extends Dexie {
         workoutExercises: 'id, fields.workoutId, fields.exerciseId',
         sets: 'id, fields.workoutExerciseId',
       })
-      .upgrade((tx) => tx.table<Meta>('meta').toCollection().modify({ cursor: 0 }));
+      .upgrade(fetchAgain);
+    this.version(3).stores({ plans: 'id', planExercises: 'id, fields.planId' }).upgrade(fetchAgain);
   }
 }
 
