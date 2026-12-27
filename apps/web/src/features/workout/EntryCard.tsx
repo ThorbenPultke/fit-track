@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import type { SetFields } from '@fit-track/contracts';
 import { supersetLinks, valuesOf } from '@fit-track/domain';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -269,6 +270,13 @@ function EntryOptions(props: {
           supersets
           onDone={onClose}
         />
+        <Link
+          to="/statistics/exercises/$id"
+          params={{ id: entry.row.fields.exerciseId }}
+          className="flex min-h-11 items-center px-5 font-semibold text-accent"
+        >
+          {t.statistics}
+        </Link>
         {entry.exercise && (
           <Button variant="plain" className="w-full rounded-none! text-left" onClick={onEdit}>
             {t.editExercise}

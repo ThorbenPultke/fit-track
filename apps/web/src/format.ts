@@ -15,6 +15,9 @@ function unit(value: number, name: string, locale: string, digits = 2) {
 export const formatWeight = (grams: number, locale: string, digits?: number) =>
   unit(grams / 1000, 'kilogram', locale, digits);
 
+export const formatDistance = (metres: number, locale: string) =>
+  unit(metres / 1000, 'kilometer', locale);
+
 /** For example "80 kg × 8". Values that the exercise type does not use stay hidden. */
 export function formatSet(
   set: SetValues,
@@ -35,7 +38,7 @@ export function formatSet(
   const parts = [
     load && reps !== null ? `${load} × ${reps}` : load || (reps !== null ? t.repCount(reps) : ''),
     duration === null ? '' : formatClock(duration),
-    distance === null ? '' : unit(distance / 1000, 'kilometer', locale),
+    distance === null ? '' : formatDistance(distance, locale),
     kcal === null ? '' : `${kcal} kcal`,
   ];
   return parts.filter(Boolean).join(' · ') || '–';

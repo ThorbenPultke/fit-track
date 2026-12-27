@@ -8,6 +8,9 @@ import { ImportPage } from './features/import/ImportPage.tsx';
 import { PlanPage } from './features/plans/PlanPage.tsx';
 import { PlansPage } from './features/plans/PlansPage.tsx';
 import { ProfilePage } from './features/profile/ProfilePage.tsx';
+import { CategoryStatisticsPage } from './features/statistics/CategoryStatisticsPage.tsx';
+import { ExerciseStatisticsPage } from './features/statistics/ExerciseStatisticsPage.tsx';
+import { StatisticsPage } from './features/statistics/StatisticsPage.tsx';
 import { WorkoutPage } from './features/workout/WorkoutPage.tsx';
 import { useI18n } from './i18n.ts';
 
@@ -23,6 +26,8 @@ const routeTree = root.addChildren([
   createRoute({ ...parent, path: '/import', component: ImportPage }),
   createRoute({ ...parent, path: '/plans/$planId', component: PlanPage }),
   createRoute({ ...parent, path: '/statistics', component: StatisticsPage }),
+  createRoute({ ...parent, path: '/statistics/exercises/$id', component: ExerciseStatisticsPage }),
+  createRoute({ ...parent, path: '/statistics/categories/$id', component: CategoryStatisticsPage }),
   createRoute({ ...parent, path: '/coach', component: CoachPage }),
   createRoute({ ...parent, path: '/profile', component: ProfilePage }),
 ]);
@@ -33,11 +38,6 @@ declare module '@tanstack/react-router' {
   interface Register {
     router: typeof router;
   }
-}
-
-function StatisticsPage() {
-  const { t } = useI18n();
-  return <ComingLater title={t.statistics} text={t.comingLater} />;
 }
 
 function CoachPage() {
