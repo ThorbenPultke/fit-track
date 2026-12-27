@@ -154,6 +154,8 @@ flowchart TD
 - It offers a release only once its manifest is attached, which CI does last, after all images exist.
 - It replaces itself last, through a short-lived helper container.
 - PostgreSQL major upgrades and incompatible Compose changes are not automatic; the app shows instructions.
+- Every step is written to a journal first. After a crash or power cut the updater undoes the unfinished update when it starts.
+- Its Docker socket gives it full control of the machine. Only the API can reach it, and its requests carry no input.
 - It also makes a daily database backup with retention. Backups should be copied to another disk.
 
 ### Releases

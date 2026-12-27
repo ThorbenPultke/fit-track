@@ -6,12 +6,13 @@ const emptyDatabase = {
   select: () => ({ from: () => ({ orderBy: async () => [] }) }),
 } as unknown as Database;
 
-function build(pingDatabase = async () => undefined) {
+function build(pingDatabase = async () => undefined, updaterUrl?: string) {
   return buildApp({
     db: emptyDatabase,
     allowedHosts: ['fit.example.org'],
     version: '1.2.3',
     pingDatabase,
+    updaterUrl,
   });
 }
 
@@ -49,4 +50,12 @@ it('refuses plain text bodies', async () => {
     body: '{"name":"x"}',
   });
   expect(response.statusCode).toBe(415);
+});
+
+it('says when there is no updater and refuses unknown actions', async () => {
+  const headers = { host: 'fit.example.org' };
+  const status = await build().inject({ url: '/api/updates', headers });
+  expect(status.statusCode).toBe(503);
+  const unknown = await build().inject({ method: 'POST', url: '/api/updates/restore', headers });
+  expect(unknown.statusCode).toBe(400);
 });

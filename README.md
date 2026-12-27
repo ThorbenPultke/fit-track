@@ -27,23 +27,37 @@ Offline use needs HTTPS, provided by a reverse proxy in front of Fit-Track.
    exception for names that resolve to local addresses (DNS rebind protection).
 4. Open the address in Safari, tap Share, then "Add to Home Screen", and use the installed app.
 
-After restoring a database backup, make all devices send their data again:
+## Updates and backups
 
-```sql
-UPDATE server_meta SET sync_epoch = gen_random_uuid();
+Profile → Updates and backups shows new releases. "Update" makes a backup, installs the release and
+goes back to the previous version and data if it does not start. For this, the updater container has
+access to the Docker socket and thereby full control of the machine. To do without it, remove the
+`updater` service and update with `docker compose pull` and `docker compose up --detach`.
+
+A backup is made every day and before each update, in the folder `FIT_TRACK_BACKUPS`. Two weeks of
+daily backups are kept. **Copy the folder to another disk regularly.**
+
+To go back to a backup, run this in the `deploy` folder, first without a name to list them:
+
+```bash
+docker compose exec updater node apps/updater/src/restore.ts <backup>
 ```
+
+The current state is saved first. Entries that are still on a phone or computer are sent again
+afterwards, so a restore brings back lost data but does not undo entries made since.
 
 ## Develop
 
 Use Node.js 26, or replace `npm` with `./scripts/npm` to run it through Docker.
 
-| Command                                       | Purpose                                                                  |
-| --------------------------------------------- | ------------------------------------------------------------------------ |
-| `npm run lint`, `format`, `typecheck`, `test` | Checks that need no services                                             |
-| `npm run test:integration`                    | Tests against the PostgreSQL set by `PG*` variables                      |
-| `./scripts/e2e`                               | Browser tests against the stack in `E2E_BASE_URL`; creates test profiles |
-| `npm run dev:server`, `npm run dev:web`       | Development servers                                                      |
-| `npm run db:generate -w @fit-track/server`    | Create a migration after a schema change                                 |
+| Command                                       | Purpose                                                                    |
+| --------------------------------------------- | -------------------------------------------------------------------------- |
+| `npm run lint`, `format`, `typecheck`, `test` | Checks that need no services                                               |
+| `npm run test:integration`                    | Tests against the PostgreSQL set by `PG*` variables                        |
+| `./scripts/e2e`                               | Browser tests against the stack in `E2E_BASE_URL`; creates test profiles   |
+| `./scripts/update-test`                       | Installs, rolls back and restores in a throwaway stack; build images first |
+| `npm run dev:server`, `npm run dev:web`       | Development servers                                                        |
+| `npm run db:generate -w @fit-track/server`    | Create a migration after a schema change                                   |
 
 ## Releases
 

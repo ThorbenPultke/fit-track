@@ -60,3 +60,11 @@ jobs:
       - run: ./scripts/e2e
       - if: failure()
         run: docker compose logs
+
+  update:
+    runs-on: ubuntu-latest
+    env: { POSTGRES_PASSWORD: ci-only }
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose -f deploy/compose.yml -f deploy/compose.build.yml build
+      - run: ./scripts/update-test

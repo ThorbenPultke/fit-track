@@ -6,3 +6,6 @@ services:
   api:
     image: fit-track-server:dev
     build: { context: .., target: server }
+  updater:
+    image: fit-track-updater:dev
+    build: { context: .., target: updater }

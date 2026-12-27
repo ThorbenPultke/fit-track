@@ -11,6 +11,7 @@ const app = buildApp(
     db: database.db,
     allowedHosts: config.FIT_TRACK_HOSTS,
     version: config.APP_VERSION,
+    updaterUrl: config.UPDATER_URL,
     pingDatabase: database.ping,
   },
   { logger: true },

@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# Tests updates in a throwaway stack: a good release is installed, a release that destroys data
+# and crashes is rolled back, an interrupted update is undone, and a backup is restored.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export POSTGRES_PASSWORD=test FIT_TRACK_BIND=127.0.0.1 FIT_TRACK_PORT=${PORT:-18090}
+export FIT_TRACK_HOSTS=localhost FIT_TRACK_VERSION=latest
+FIT_TRACK_BACKUPS=$(mktemp -d "$PWD/deploy/backups-test.XXXX")
+export FIT_TRACK_BACKUPS
+registry=localhost:15000/fit-track
+api=http://localhost:$FIT_TRACK_PORT/api
+
+compose() {
+  docker compose --env-file /dev/null -p fit-track-update-test \
+    -f deploy/compose.yml -f deploy/compose.update-test.yml "$@"
+}
+finish() {
+  code=$?
+  if [ "$code" != 0 ]; then compose logs --tail 40 updater || true; fi
+  compose down --volumes --remove-orphans >/dev/null 2>&1 || true
+  # Backups belong to the owner of this folder.
+  rm -f "$FIT_TRACK_BACKUPS"/fit-track-*.dump
+  rmdir "$FIT_TRACK_BACKUPS"
+  exit "$code"
+}
+trap finish EXIT
+step() { echo "[$SECONDS s] $*"; }
+fail() { echo "FAILED: $*" >&2; exit 1; }
+field() { curl -fsS -m 5 "$api/updates" 2>/dev/null | jq -r "$1"; }
+
+# publish <version> [extra Dockerfile lines for the server]
+publish() {
+  local version=$1 extra=${2:-} service digest images='{}'
+  for service in server web updater; do
+    printf 'FROM fit-track-%s:dev\nENV APP_VERSION=%s\nLABEL test.version=%s\n%s\n' \
+      "$service" "$version" "$version" "$([ "$service" = server ] && echo "$extra")" |
+      docker build -q -t "$registry-$service:$version" - >/dev/null
+    docker push -q "$registry-$service:$version" >/dev/null
+    digest=$(docker buildx imagetools inspect "$registry-$service:$version" --format '{{json .Manifest}}' | jq -r .digest)
+    images=$(jq -c --arg s "$service" --arg i "$registry-$service@$digest" '.[$s] = $i' <<<"$images")
+  done
+  jq -n --arg v "$version" --argjson images "$images" '{schema:1,version:$v,compose:1,images:$images}' |
+    compose exec -T releases tee "/srv/$version.json" >/dev/null
+  jq -n --arg v "$version" '[{tag_name:("v"+$v),draft:false,prerelease:false,body:"### Features\n\n* test",
+    assets:[{name:"release-manifest.json",browser_download_url:("http://releases:8000/"+$v+".json")}]}]' |
+    compose exec -T releases tee /srv/releases.json >/dev/null
+}
+# wait_result <version> <result>
+wait_result() {
+  local deadline=$((SECONDS + 150)) got=
+  until [ "$got" = "$1 $2 null" ]; do
+    [ $SECONDS -lt $deadline ] || fail "expected $1 $2, got: $got"
+    sleep 1
+    got=$(field '"\(.last.version) \(.last.result) \(.phase)"' || true)
+  done
+}
+press() { curl -fsS -X POST "$api/updates/$1" >/dev/null; }
+profile() { curl -fsS -X PUT -H 'content-type: application/json' -d "{\"name\":\"$2\"}" "$api/profiles/$1" >/dev/null; }
+names() { curl -fsS "$api/profiles" | jq -r '[.[].name] | sort | join(",")'; }
+expect() { [ "$2" = "$3" ] || fail "$1: expected '$3', got '$2'"; }
+
+compose up --detach --wait registry releases >/dev/null 2>&1
+publish 9.0.0
+for service in server web updater; do
+  docker tag "$registry-$service:9.0.0" "$registry-$service:latest"
+done
+compose up --detach --wait --wait-timeout 120 --pull never >/dev/null 2>&1 || fail 'the stack does not start'
+profile 3f0c5a52-3f3a-4d55-9d5b-0a4b9a0f7f10 Ada
+step 'version 9.0.0 is running'
+
+publish 9.0.1
+press check
+expect 'offered action' "$(field '"\(.latest) \(.action)"')" '9.0.1 update'
+old_updater=$(compose ps -q updater)
+press update
+wait_result 9.0.1 updated
+expect version "$(curl -fsS "$api/health" | jq -r .version)" 9.0.1
+expect profiles "$(names)" Ada
+for _ in $(seq 60); do
+  new_updater=$(compose ps -q updater)
+  [ -n "$new_updater" ] && [ "$new_updater" != "$old_updater" ] &&
+    [ "$(docker inspect -f '{{.State.Health.Status}} {{index .Config.Labels "test.version"}}' "$new_updater")" = 'healthy 9.0.1' ] && break
+  sleep 1
+done
+expect 'new updater' "$(docker inspect -f '{{index .Config.Labels "test.version"}}' "$new_updater")" 9.0.1
+sleep 2
+expect 'left-over containers' "$(compose ps -a --format '{{.Name}}' | grep -cE 'before-update|helper' || true)" 0
+step 'the good release is installed, including the updater'
+
+before=$(compose ps -q | sort)
+compose up --detach --wait --pull never >/dev/null 2>&1
+expect 'containers after "compose up"' "$(compose ps -q | sort)" "$before"
+step 'Compose accepts the result'
+
+wipe='const sql = require(\"postgres\").default(); sql`TRUNCATE profiles CASCADE`.then(() => console.log(\"data is gone\"))'
+broken="CMD [\"node\", \"-e\", \"$wipe.then(() => process.exit(1))\"]"
+hanging="CMD [\"node\", \"-e\", \"$wipe\"]"
+publish 9.0.2 "$broken"
+press check
+press update
+wiped=
+for _ in $(seq 100); do
+  docker logs "$(compose ps -q api)" 2>&1 | grep -q 'data is gone' && wiped=yes && break
+  sleep .2
+done
+[ -n "$wiped" ] || fail 'the broken release did not destroy anything'
+wait_result 9.0.2 rolled_back
+expect version "$(curl -fsS "$api/health" | jq -r .version)" 9.0.1
+expect profiles "$(names)" Ada
+step 'the broken release is rolled back without losing data'
+
+# The worst moment for a power cut: the data is gone and nothing has been undone yet.
+publish 9.0.3 "$hanging"
+press check
+press update
+db=$(compose ps -q db)
+count() { docker exec "$db" psql -U fit_track -d fit_track -Atc 'SELECT count(*) FROM profiles' 2>/dev/null || true; }
+for _ in $(seq 300); do [ "$(count)" = 0 ] && break; sleep .2; done
+docker kill "$(compose ps -q updater)" >/dev/null
+expect 'profiles after the crash' "$(count)" 0
+docker start "$(compose ps -aq updater)" >/dev/null
+wait_result 9.0.3 rolled_back
+compose logs updater | grep -q 'Found an unfinished update' || fail 'the update was not interrupted'
+expect version "$(curl -fsS "$api/health" | jq -r .version)" 9.0.1
+expect profiles "$(names)" Ada
+step 'an interrupted update is undone'
+
+press backup
+backup=$(cd "$FIT_TRACK_BACKUPS" && ls fit-track-manual-*.dump)
+profile 5f0c5a52-3f3a-4d55-9d5b-0a4b9a0f7f10 Bob
+expect profiles "$(names)" Ada,Bob
+compose exec -T updater node apps/updater/src/restore.ts "$backup" >/dev/null
+expect 'restored profiles' "$(names)" Ada
+step 'a backup is restored'

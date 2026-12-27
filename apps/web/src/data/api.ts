@@ -3,7 +3,10 @@ import {
   healthSchema,
   profileSchema,
   syncResponseSchema,
+  updateStatusSchema,
   type Profile,
+  type UpdateStatus,
+  type updateActions,
 } from '@fit-track/contracts';
 import type { SyncTransport } from '@fit-track/sync';
 import { z } from 'zod';
@@ -21,11 +24,16 @@ export class ApiError extends Error {
 
 const TIMEOUT_MS = 10_000;
 
-async function request(path: string, method = 'GET', body?: unknown): Promise<Response> {
+async function request(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  timeout = TIMEOUT_MS,
+): Promise<Response> {
   try {
     return await fetch(`/api${path}`, {
       method,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeout),
       ...(body !== undefined && {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
@@ -64,6 +72,17 @@ export async function saveProfile(profile: Profile): Promise<Profile> {
 
 export async function fetchVersion(): Promise<string> {
   return (await parse(await request('/health'), healthSchema)).version;
+}
+
+export async function fetchUpdates(): Promise<UpdateStatus> {
+  return parse(await request('/updates'), updateStatusSchema);
+}
+
+export async function runUpdateAction(
+  action: (typeof updateActions)[number],
+): Promise<UpdateStatus> {
+  // Backups of years of training can take a while.
+  return parse(await request(`/updates/${action}`, 'POST', undefined, 60_000), updateStatusSchema);
 }
 
 export function createTransport(profile: Profile): SyncTransport {
