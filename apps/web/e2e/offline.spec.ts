@@ -92,6 +92,21 @@ test('edits made on two offline devices are combined', async ({ browser }) => {
   }
 });
 
+test('the app only says synced after it has reached the server', async ({ browser }) => {
+  const { phone } = await twoDevices(browser);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await phone.route('**/sync', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await phone.reload();
+  await expect(status(phone, 'Syncing')).toBeVisible();
+  await expect(synced(phone)).toBeHidden();
+  release();
+  await expect(synced(phone)).toBeVisible();
+});
+
 test('a deleted workout can be restored', async ({ browser }) => {
   const { phone, desktop } = await twoDevices(browser);
   await phone.getByRole('button', { name: 'Start workout' }).click();

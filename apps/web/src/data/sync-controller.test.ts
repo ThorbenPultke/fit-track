@@ -30,11 +30,15 @@ it('retries by itself until the server is reachable again', async () => {
     .mockRejectedValueOnce(new ApiError('offline'));
   const stop = controller.start();
   await vi.advanceTimersByTimeAsync(0);
-  expect(controller.getStatus()).toEqual({ running: false, problem: 'offline' });
+  expect(controller.getStatus()).toEqual({
+    running: false,
+    problem: 'offline',
+    confirmed: false,
+  });
 
   await vi.advanceTimersByTimeAsync(5_000 + 10_000);
   expect(send).toHaveBeenCalledTimes(3);
-  expect(controller.getStatus().problem).toBeNull();
+  expect(controller.getStatus()).toEqual({ running: false, problem: null, confirmed: true });
   stop();
 });
 

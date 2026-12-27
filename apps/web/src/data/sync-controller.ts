@@ -4,6 +4,8 @@ import { ApiError, type ApiProblem } from './api.ts';
 export interface SyncStatus {
   running: boolean;
   problem: ApiProblem | null;
+  /** False until the first sync since the app was opened has succeeded. */
+  confirmed: boolean;
 }
 
 const POLL_MS = 15_000;
@@ -12,7 +14,7 @@ const RETRY_MAX_MS = 60_000;
 
 /** Decides when to sync: after changes, when the app comes to the front, and on a timer. */
 export class SyncController {
-  private status: SyncStatus = { running: false, problem: null };
+  private status: SyncStatus = { running: false, problem: null, confirmed: false };
   private readonly listeners = new Set<() => void>();
   private readonly storage: SyncStorage;
   private readonly transport: SyncTransport;
@@ -58,7 +60,7 @@ export class SyncController {
 
   private async run() {
     clearTimeout(this.timer);
-    this.setStatus({ running: true, problem: this.status.problem });
+    this.setStatus({ ...this.status, running: true });
     let problem: ApiProblem | null = null;
     try {
       do {
@@ -71,7 +73,11 @@ export class SyncController {
       if (!(error instanceof ApiError)) console.error('Sync failed', error);
       this.failures += 1;
     }
-    this.setStatus({ running: false, problem });
+    this.setStatus({
+      running: false,
+      problem,
+      confirmed: this.status.confirmed || problem === null,
+    });
     this.scheduleNext();
   }
 
