@@ -1,6 +1,7 @@
 import { Link, Outlet } from '@tanstack/react-router';
 import { BarChart3, ClipboardList, NotebookText, Sparkles, UserRound } from 'lucide-react';
 import { WorkoutBar } from '../features/workout/WorkoutBar.tsx';
+import { useSettings } from '../data/settings.ts';
 import { useI18n } from '../i18n.ts';
 import { SyncIndicator } from './SyncIndicator.tsx';
 
@@ -14,6 +15,8 @@ const tabs = [
 
 export function AppShell() {
   const { t } = useI18n();
+  const { showCoach } = useSettings();
+  const visible = tabs.filter(({ to }) => to !== '/coach' || showCoach);
   return (
     <div className="min-h-dvh md:pl-56">
       <main className="pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">
@@ -23,7 +26,7 @@ export function AppShell() {
       <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:inset-y-0 md:right-auto md:w-56 md:border-t-0 md:border-r md:p-3">
         <p className="hidden px-3 pt-4 pb-6 text-xl font-bold md:block">Fit-Track</p>
         <ul className="flex md:flex-col md:gap-1">
-          {tabs.map(({ to, label, Icon }) => (
+          {visible.map(({ to, label, Icon }) => (
             <li key={to} className="min-w-0 flex-1 md:flex-none">
               <Link
                 to={to}

@@ -7,3 +7,4 @@ export * from './volume.ts';
 export * from './periods.ts';
 export * from './records.ts';
 export * from './statistics.ts';
+export * from './recap.ts';

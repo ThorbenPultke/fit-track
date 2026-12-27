@@ -8,6 +8,7 @@ import { startPlan, startWorkout } from '../../data/workouts.ts';
 import { useI18n } from '../../i18n.ts';
 import { useSession } from '../../session.tsx';
 import { StartSheet } from '../plans/StartSheet.tsx';
+import { RecapBanner } from '../recap/RecapBanner.tsx';
 import { DiaryList } from './DiaryList.tsx';
 
 export function DiaryPage() {
@@ -55,6 +56,7 @@ export function DiaryPage() {
       <div className="md:hidden">
         <SyncIndicator />
       </div>
+      <RecapBanner />
       <DiaryList />
       {plans && (
         <StartSheet

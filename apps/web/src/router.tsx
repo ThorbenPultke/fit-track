@@ -11,6 +11,7 @@ import { ProfilePage } from './features/profile/ProfilePage.tsx';
 import { CategoryStatisticsPage } from './features/statistics/CategoryStatisticsPage.tsx';
 import { ExerciseStatisticsPage } from './features/statistics/ExerciseStatisticsPage.tsx';
 import { StatisticsPage } from './features/statistics/StatisticsPage.tsx';
+import { RecapPage } from './features/recap/RecapPage.tsx';
 import { WorkoutPage } from './features/workout/WorkoutPage.tsx';
 import { useI18n } from './i18n.ts';
 
@@ -28,6 +29,7 @@ const routeTree = root.addChildren([
   createRoute({ ...parent, path: '/statistics', component: StatisticsPage }),
   createRoute({ ...parent, path: '/statistics/exercises/$id', component: ExerciseStatisticsPage }),
   createRoute({ ...parent, path: '/statistics/categories/$id', component: CategoryStatisticsPage }),
+  createRoute({ ...parent, path: '/recap', component: RecapPage }),
   createRoute({ ...parent, path: '/coach', component: CoachPage }),
   createRoute({ ...parent, path: '/profile', component: ProfilePage }),
 ]);

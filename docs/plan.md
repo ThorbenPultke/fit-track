@@ -1,6 +1,6 @@
 # Fit-Track implementation plan
 
-Status: approved. Milestones 1 to 7 are released. The technical design is in [architecture.md](architecture.md).
+Status: approved. All milestones are released. The technical design is in [architecture.md](architecture.md).
 
 ## 1. Where the requirements needed a challenge
 
@@ -59,7 +59,7 @@ Each milestone ends with something that runs and can be tried.
 7. **Statistics.** Overview, exercise and category pages.
    _Done when_ results match hand-checked examples.
 8. **Yearly recap and Coach placeholder.** Includes a preview switch, so testing does not depend on December.
-   _Done when_ the recap appears and disappears on the correct dates in the profile's time zone.
+   _Done when_ the recap appears and disappears on the correct dates in the time zone of the device.
 
 Later: Capacitor iOS and Android apps, then the AI Coach. Installing an iOS app permanently on your own phone normally needs a paid Apple Developer account; free signing expires after a few days.
 
