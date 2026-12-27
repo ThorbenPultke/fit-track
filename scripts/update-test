@@ -7,6 +7,7 @@ export POSTGRES_PASSWORD=test FIT_TRACK_BIND=127.0.0.1 FIT_TRACK_PORT=${PORT:-18
 export FIT_TRACK_HOSTS=localhost FIT_TRACK_VERSION=latest
 FIT_TRACK_BACKUPS=$(mktemp -d "$PWD/deploy/backups-test.XXXX")
 export FIT_TRACK_BACKUPS
+log=$(mktemp)
 registry=localhost:15000/fit-track
 api=http://localhost:$FIT_TRACK_PORT/api
 
@@ -16,11 +17,12 @@ compose() {
 }
 finish() {
   code=$?
-  if [ "$code" != 0 ]; then compose logs --tail 40 updater || true; fi
+  if [ "$code" != 0 ]; then tail -n 20 "$log"; compose logs --tail 40 updater || true; fi
   compose down --volumes --remove-orphans >/dev/null 2>&1 || true
   # Backups belong to the owner of this folder.
   rm -f "$FIT_TRACK_BACKUPS"/fit-track-*.dump
   rmdir "$FIT_TRACK_BACKUPS"
+  rm "$log"
   exit "$code"
 }
 trap finish EXIT
@@ -59,12 +61,12 @@ profile() { curl -fsS -X PUT -H 'content-type: application/json' -d "{\"name\":\
 names() { curl -fsS "$api/profiles" | jq -r '[.[].name] | sort | join(",")'; }
 expect() { [ "$2" = "$3" ] || fail "$1: expected '$3', got '$2'"; }
 
-compose up --detach --wait registry releases >/dev/null 2>&1
+compose up --detach --wait --quiet-pull registry releases >"$log" 2>&1
 publish 9.0.0
 for service in server web updater; do
   docker tag "$registry-$service:9.0.0" "$registry-$service:latest"
 done
-compose up --detach --wait --wait-timeout 120 --pull never >/dev/null 2>&1 || fail 'the stack does not start'
+compose up --detach --wait --wait-timeout 120 --quiet-pull --pull missing >"$log" 2>&1 || fail 'the stack does not start'
 profile 3f0c5a52-3f3a-4d55-9d5b-0a4b9a0f7f10 Ada
 step 'version 9.0.0 is running'
 
@@ -88,7 +90,7 @@ expect 'left-over containers' "$(compose ps -a --format '{{.Name}}' | grep -cE '
 step 'the good release is installed, including the updater'
 
 before=$(compose ps -q | sort)
-compose up --detach --wait --pull never >/dev/null 2>&1
+compose up --detach --wait --quiet-pull --pull missing >"$log" 2>&1
 expect 'containers after "compose up"' "$(compose ps -q | sort)" "$before"
 step 'Compose accepts the result'
 
