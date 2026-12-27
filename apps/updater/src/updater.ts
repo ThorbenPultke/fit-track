@@ -1,6 +1,8 @@
+import { join } from 'node:path';
 import type { UpdateStatus } from '@fit-track/contracts';
 import { Backups, type Backup, type BackupKind } from './backups.ts';
 import type { Config } from './config.ts';
+import { OneDrive } from './onedrive.ts';
 import type { Container, Docker } from './docker.ts';
 import { findRelease, type Release } from './releases.ts';
 import { SUFFIX, replaceContainer, takeBack, waitHealthy } from './replace.ts';
@@ -12,6 +14,7 @@ export class BusyError extends Error {}
 
 export class Updater {
   readonly backups: Backups;
+  readonly oneDrive: OneDrive;
   private readonly docker: Docker;
   private readonly state: StateFile;
   private readonly config: Config;
@@ -28,6 +31,11 @@ export class Updater {
     this.config = config;
     this.project = project;
     this.backups = new Backups(docker, async () => (await this.container('db')).Id);
+    this.oneDrive = new OneDrive(
+      join(config.STATE_DIRECTORY, 'onedrive.json'),
+      { login: config.ONEDRIVE_LOGIN_URL, graph: config.ONEDRIVE_GRAPH_URL },
+      this.backups,
+    );
   }
 
   async status(): Promise<UpdateStatus> {
@@ -50,6 +58,7 @@ export class Updater {
       checkFailed: this.checkFailed,
       backup: backup ? { at: backup.at, bytes: backup.bytes } : null,
       backupFailed: this.backupFailed,
+      cloud: this.oneDrive.status(),
     };
   }
 
@@ -71,6 +80,7 @@ export class Updater {
       console.log('Saved', await this.backups.create(kind));
       this.backupFailed = false;
     });
+    void this.oneDrive.upload();
   }
 
   /** Makes one backup per day, also when the server was off at night. */

@@ -96,6 +96,10 @@ export class Docker {
 
   /** Runs a command in a container and returns what it printed. */
   async exec(id: string, command: string[]): Promise<string> {
+    return (await this.execRaw(id, command)).toString();
+  }
+
+  async execRaw(id: string, command: string[]): Promise<Buffer> {
     const { Id } = await this.json<{ Id: string }>('POST', `/containers/${id}/exec`, {
       AttachStdout: true,
       AttachStderr: true,
@@ -104,7 +108,8 @@ export class Docker {
     const raw = await this.call('POST', `/exec/${Id}/start`, { Detach: false, Tty: false });
     const output = demultiplex(raw);
     const { ExitCode } = await this.json<{ ExitCode: number }>('GET', `/exec/${Id}/json`);
-    if (ExitCode !== 0) throw new Error(`Command failed with ${ExitCode}: ${output.stderr.trim()}`);
+    if (ExitCode !== 0)
+      throw new Error(`Command failed with ${ExitCode}: ${output.stderr.toString().trim()}`);
     return output.stdout;
   }
 
@@ -144,7 +149,7 @@ export class Docker {
 }
 
 /** Docker sends both output streams in one, in frames with an eight-byte header. */
-export function demultiplex(raw: Buffer): { stdout: string; stderr: string } {
+export function demultiplex(raw: Buffer): { stdout: Buffer; stderr: Buffer } {
   const parts: Buffer[][] = [[], []];
   for (let offset = 0; offset + 8 <= raw.length;) {
     const length = raw.readUInt32BE(offset + 4);
@@ -152,5 +157,5 @@ export function demultiplex(raw: Buffer): { stdout: string; stderr: string } {
     offset += 8 + length;
   }
   const [stdout = [], stderr = []] = parts;
-  return { stdout: Buffer.concat(stdout).toString(), stderr: Buffer.concat(stderr).toString() };
+  return { stdout: Buffer.concat(stdout), stderr: Buffer.concat(stderr) };
 }

@@ -56,7 +56,8 @@ it('separates the output streams of a command', () => {
     return Buffer.concat([header, Buffer.from(text)]);
   };
   const raw = Buffer.concat([frame(1, 'one '), frame(2, 'problem'), frame(1, 'zwei ü')]);
-  expect(demultiplex(raw)).toEqual({ stdout: 'one zwei ü', stderr: 'problem' });
+  const { stdout, stderr } = demultiplex(raw);
+  expect([stdout.toString(), stderr.toString()]).toEqual(['one zwei ü', 'problem']);
 });
 
 it('takes over the settings of a container but not those of its old image', () => {

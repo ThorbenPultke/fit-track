@@ -9,6 +9,8 @@ const configSchema = z.object({
   /** Version of the Compose file, see deploy/compose.yml. */
   FIT_TRACK_COMPOSE: z.coerce.number().int().default(1),
   STATE_DIRECTORY: z.string().default('/state'),
+  ONEDRIVE_LOGIN_URL: z.url().default('https://login.microsoftonline.com/consumers/oauth2/v2.0'),
+  ONEDRIVE_GRAPH_URL: z.url().default('https://graph.microsoft.com/v1.0'),
   PORT: z.coerce.number().int().default(3001),
 });
 

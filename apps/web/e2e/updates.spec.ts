@@ -44,3 +44,44 @@ test('an update shows its notes, its progress and a failure', async ({ browser }
   serverIsDown = false;
   await expect(phone.getByRole('alert')).toContainText('running again with all your data');
 });
+
+test('OneDrive is connected with a code and disconnected again', async ({ browser }) => {
+  const { phone } = await twoDevices(browser);
+  await expect(synced(phone)).toBeVisible();
+  const off = {
+    state: 'off',
+    clientId: null,
+    code: null,
+    lastUpload: null,
+    files: 0,
+    failed: false,
+  };
+  const clientId = '12345678-90ab-4cde-8f01-234567890abc';
+  let cloud: object = off;
+  await phone.route('**/api/updates**', async (route) => {
+    const url = route.request().url();
+    if (url.endsWith('/cloud-connect')) {
+      expect(route.request().postDataJSON()).toEqual({ clientId });
+      const code = { userCode: 'ABCD1234', url: 'https://example.org/link', expiresAt: '' };
+      cloud = { ...off, state: 'connecting', code };
+    }
+    if (url.endsWith('/cloud-disconnect')) cloud = off;
+    await route.fulfill({ json: { ...available, latest: null, notes: [], action: 'none', cloud } });
+  });
+  await phone.getByRole('link', { name: 'Profile' }).click();
+  await phone.getByRole('button', { name: 'Connect OneDrive' }).click();
+  const connect = phone.getByRole('button', { name: 'Connect OneDrive' });
+  await phone.getByLabel('Application ID from Microsoft').fill('wrong');
+  await expect(connect).toBeDisabled();
+  await phone.getByLabel('Application ID from Microsoft').fill(` ${clientId} `);
+  await connect.click();
+  await expect(phone.getByText('ABCD1234')).toBeVisible();
+  await expect(phone.getByRole('link', { name: 'Open Microsoft' })).toHaveAttribute(
+    'href',
+    'https://example.org/link',
+  );
+  cloud = { ...off, state: 'connected', clientId, files: 3, lastUpload: '2026-12-27T20:00:00Z' };
+  await expect(phone.getByText(/^3 backups · 27 Dec 2026/)).toBeVisible();
+  await phone.getByRole('button', { name: 'Disconnect' }).click();
+  await expect(connect).toBeVisible();
+});

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, SectionTitle } from '../../components/ui.tsx';
 import { fetchUpdates, runUpdateAction } from '../../data/api.ts';
 import { useI18n } from '../../i18n.ts';
+import { OneDrivePanel } from './OneDrivePanel.tsx';
 import { parseNotes } from './release-notes.ts';
 
 const POLL_MS = 2_000;
@@ -13,6 +14,10 @@ export function UpdatesSection() {
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [working, setWorking] = useState<'check' | 'backup' | null>(null);
   const phase = status?.phase ?? null;
+  // Something is going on that this page did not start or that ends by itself.
+  const cloud = status?.cloud;
+  const firstUpload = cloud?.state === 'connected' && cloud.files === 0 && !cloud.failed;
+  const waiting = phase !== null || cloud?.state === 'connecting' || firstUpload;
 
   const load = useCallback(() => {
     fetchUpdates().then(setStatus, () => undefined);
@@ -20,10 +25,10 @@ export function UpdatesSection() {
 
   useEffect(load, [load]);
   useEffect(() => {
-    if (!phase) return;
+    if (!waiting) return;
     const timer = setInterval(load, POLL_MS);
     return () => clearInterval(timer);
-  }, [phase, load]);
+  }, [waiting, load]);
 
   async function run(action: 'check' | 'backup' | 'update') {
     if (action !== 'update') setWorking(action);
@@ -101,6 +106,7 @@ export function UpdatesSection() {
             {t.backupNow}
           </Button>
         </div>
+        {status.cloud && <OneDrivePanel cloud={status.cloud} onStatus={setStatus} />}
       </Card>
     </>
   );
