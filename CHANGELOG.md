@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/ThorbenPultke/fit-track/compare/v0.3.0...v0.4.0) (2026-12-27)
+
+
+### Features
+
+* add training plans and supersets ([#8](https://github.com/ThorbenPultke/fit-track/issues/8)) ([ca2b946](https://github.com/ThorbenPultke/fit-track/commit/ca2b946a9e5ea72e2edad0c92f18cb4535063ba9))
+
 ## [0.3.0](https://github.com/ThorbenPultke/fit-track/compare/v0.2.0...v0.3.0) (2026-12-27)
 
 
