@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/ThorbenPultke/fit-track/compare/v0.8.0...v0.8.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* read RepCount exports correctly ([#18](https://github.com/ThorbenPultke/fit-track/issues/18)) ([4301c07](https://github.com/ThorbenPultke/fit-track/commit/4301c07a65ba6fcfcea54879d1990ac9bbe86c3c))
+
 ## [0.8.0](https://github.com/ThorbenPultke/fit-track/compare/v0.7.0...v0.8.0) (2026-12-27)
 
 
