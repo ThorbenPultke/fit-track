@@ -179,6 +179,8 @@ test('a gym session is tracked offline and suggested the next time', async ({ br
   await bench.getByRole('button', { name: 'Add set' }).click();
   await bench.getByRole('button', { name: 'Set 2 done' }).click();
   await bench.getByRole('button', { name: 'Add set' }).click();
+  // What is on the screen has been saved; a reload in the same instant could cut that off.
+  await expect(bench.getByText('82.5 kg × 8')).toHaveCount(3);
   await phone.reload();
   await expect(phone.getByRole('timer')).toBeVisible();
   await expect(bench.getByText('82.5 kg × 8')).toHaveCount(3);
