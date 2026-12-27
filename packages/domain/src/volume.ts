@@ -2,6 +2,19 @@ import type { ExerciseFields, SetFields } from '@fit-track/contracts';
 
 type LoadSet = Pick<SetFields, 'weight' | 'reps' | 'kind' | 'completedAt'>;
 
+/** The weight moved in one repetition, in grams. Null if the body weight is needed but unknown. */
+export function setLoad(
+  weight: number | null,
+  loadMode: ExerciseFields['loadMode'],
+  bodyWeight: number | null,
+): number | null {
+  if (loadMode === 'external') return weight;
+  if (bodyWeight === null) return null;
+  if (loadMode === 'bodyweight') return bodyWeight;
+  const extra = weight ?? 0;
+  return loadMode === 'bodyweight_plus' ? bodyWeight + extra : Math.max(0, bodyWeight - extra);
+}
+
 /** Moved load in grams. Only completed working and drop sets with repetitions count. */
 export function setVolume(
   set: LoadSet,
@@ -9,11 +22,9 @@ export function setVolume(
   bodyWeight: number | null,
 ): number {
   if (set.completedAt === null || set.kind === 'warmup' || !set.reps) return 0;
-  const weight = set.weight ?? 0;
-  if (loadMode === 'external') return weight * set.reps;
-  if (loadMode === 'bodyweight') return (bodyWeight ?? 0) * set.reps;
-  if (loadMode === 'bodyweight_plus') return ((bodyWeight ?? 0) + weight) * set.reps;
-  return bodyWeight === null ? 0 : Math.max(0, bodyWeight - weight) * set.reps;
+  // Without a body weight at least the extra weight counts.
+  const fallback = loadMode === 'bodyweight_plus' ? set.weight : null;
+  return (setLoad(set.weight, loadMode, bodyWeight) ?? fallback ?? 0) * set.reps;
 }
 
 export interface WorkoutSummary {

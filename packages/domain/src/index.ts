@@ -4,3 +4,6 @@ export * from './suggest.ts';
 export * from './superset.ts';
 export * from './values.ts';
 export * from './volume.ts';
+export * from './periods.ts';
+export * from './records.ts';
+export * from './statistics.ts';

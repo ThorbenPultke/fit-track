@@ -62,3 +62,13 @@ export async function reconnect(page: Page) {
   await page.goto('/');
   await expect(synced(page)).toBeVisible();
 }
+
+export async function openImport(page: Page, content: string) {
+  await page.getByRole('link', { name: 'Profile' }).click();
+  await page.getByRole('link', { name: 'Import workouts' }).click();
+  await page.getByLabel('Choose a CSV file').setInputFiles({
+    name: 'export.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(content),
+  });
+}

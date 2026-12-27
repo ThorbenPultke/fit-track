@@ -1,6 +1,6 @@
 # Fit-Track implementation plan
 
-Status: approved. Milestones 1 to 6 are released. The technical design is in [architecture.md](architecture.md).
+Status: approved. Milestones 1 to 7 are released. The technical design is in [architecture.md](architecture.md).
 
 ## 1. Where the requirements needed a challenge
 
