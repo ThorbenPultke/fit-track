@@ -2,9 +2,10 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Button, Card, Page, SectionTitle } from '../../components/ui.tsx';
+import { Button, Card, Page, SectionTitle, Switch } from '../../components/ui.tsx';
 import { ApiError, fetchVersion, saveProfile } from '../../data/api.ts';
 import { isIPhoneBrowser } from '../../data/device.ts';
+import { changeSettings, useSettings } from '../../data/settings.ts';
 import { useI18n } from '../../i18n.ts';
 import { useSession } from '../../session.tsx';
 import { UpdatesSection } from './UpdatesSection.tsx';
@@ -37,6 +38,7 @@ export function ProfilePage() {
           <ChevronRight aria-hidden className="size-5 text-muted" />
         </Link>
       </Card>
+      <SettingsCard />
       {isIPhoneBrowser() && <InstallHint />}
       <SectionTitle>{t.sync}</SectionTitle>
       <Card className="p-4">
@@ -56,6 +58,29 @@ export function ProfilePage() {
       <UpdatesSection />
       {version && <p className="p-4 text-center text-sm text-muted">Fit-Track {version}</p>}
     </Page>
+  );
+}
+
+function SettingsCard() {
+  const { t } = useI18n();
+  const settings = useSettings();
+  return (
+    <>
+      <SectionTitle>{t.settings}</SectionTitle>
+      <Card className="divide-y divide-line">
+        <Switch
+          label={t.showCoach}
+          checked={settings.showCoach}
+          onChange={(showCoach) => changeSettings({ showCoach })}
+        />
+        <Switch
+          label={t.previewRecap}
+          hint={t.previewRecapHint}
+          checked={settings.previewRecap}
+          onChange={(previewRecap) => changeSettings({ previewRecap })}
+        />
+      </Card>
+    </>
   );
 }
 
