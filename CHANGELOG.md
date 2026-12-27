@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/ThorbenPultke/fit-track/compare/v0.4.0...v0.5.0) (2026-12-27)
+
+
+### Features
+
+* install releases from the app and back up daily ([#10](https://github.com/ThorbenPultke/fit-track/issues/10)) ([f967976](https://github.com/ThorbenPultke/fit-track/commit/f967976e7460de3ea1038e711447a810ec6ddd21))
+
 ## [0.4.0](https://github.com/ThorbenPultke/fit-track/compare/v0.3.0...v0.4.0) (2026-12-27)
 
 
