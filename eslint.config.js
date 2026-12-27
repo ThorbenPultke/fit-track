@@ -13,7 +13,7 @@ const platformGlobals = [
 ];
 
 export default tseslint.config(
-  { ignores: ['**/dist', '**/coverage', '**/node_modules'] },
+  { ignores: ['**/dist', '**/coverage', '**/node_modules', '**/test-results'] },
   js.configs.recommended,
   tseslint.configs.strict,
   { files: ['apps/web/**/*.{ts,tsx}'], ...reactHooks.configs.flat.recommended },

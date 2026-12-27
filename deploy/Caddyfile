@@ -2,7 +2,7 @@
 	admin off
 }
 
-# HTTPS follows in milestone 2.
+# Plain HTTP: HTTPS is the job of the reverse proxy in front, see nginx.conf.example.
 :80 {
 	encode zstd gzip
 	header X-Content-Type-Options nosniff
