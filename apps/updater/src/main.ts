@@ -1,4 +1,5 @@
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage } from 'node:http';
+import { cloudConnectSchema, type CloudConnect } from '@fit-track/contracts';
 import { loadConfig } from './config.ts';
 import { connect } from './connect.ts';
 import { BusyError } from './updater.ts';
@@ -11,16 +12,27 @@ function inBackground(name: string, work: () => Promise<void>) {
   work().catch((error: unknown) => console.error(`${name} failed:`, error));
 }
 
-/** The complete list of what the outside can ask for, besides connecting OneDrive. */
+/** The complete list of what the outside can ask for, besides connecting a cloud service. */
 const actions: Record<string, () => Promise<void> | void> = {
   '/check': () => updater.check(),
   '/backup': () => updater.backup('manual'),
-  '/cloud-disconnect': () => updater.oneDrive.disconnect(),
+  '/cloud-disconnect': () => updater.cloud.disconnect(),
   '/update': () => inBackground('Update', () => updater.update()),
 };
 
-/** The only input there is: the id of an app at Microsoft, which has a fixed form. */
-const CONNECT = /^\/cloud-connect\/([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/;
+/** The only input there is. The schema allows just the fixed forms of these ids. */
+async function readConnect(request: IncomingMessage): Promise<CloudConnect | null> {
+  let body = '';
+  for await (const chunk of request.setEncoding('utf8')) {
+    body += chunk;
+    if (body.length > 2_000) return null;
+  }
+  try {
+    return cloudConnectSchema.parse(JSON.parse(body));
+  } catch {
+    return null;
+  }
+}
 
 const server = createServer(async (request, response) => {
   const answer = (status: number, body: unknown) => {
@@ -29,12 +41,14 @@ const server = createServer(async (request, response) => {
   };
   try {
     const post = request.method === 'POST' ? (request.url ?? '') : '';
-    const [, clientId] = CONNECT.exec(post) ?? [];
     const action = actions[post];
     if (action) await action();
-    // A refusal by Microsoft is part of the status.
-    else if (clientId) await updater.oneDrive.connect(clientId).catch(console.error);
-    else if (request.method !== 'GET' || !['/status', '/health'].includes(request.url ?? '')) {
+    else if (post === '/cloud-connect') {
+      const connection = await readConnect(request);
+      if (!connection) return answer(400, {});
+      // A refusal by the service is part of the status.
+      await updater.cloud.connect(connection).catch(console.error);
+    } else if (request.method !== 'GET' || !['/status', '/health'].includes(request.url ?? '')) {
       return answer(404, {});
     }
     answer(200, request.url === '/health' ? {} : await updater.status());
@@ -57,7 +71,7 @@ const backUp = () =>
   inBackground('Daily backup', async () => {
     await updater.dailyBackup();
     // Also repeats uploads that failed.
-    await updater.oneDrive.upload();
+    await updater.cloud.upload();
   });
 // Gives the other containers time to start.
 setTimeout(backUp, 60_000);

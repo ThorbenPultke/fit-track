@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, SectionTitle } from '../../components/ui.tsx';
 import { fetchUpdates, runUpdateAction } from '../../data/api.ts';
 import { useI18n } from '../../i18n.ts';
-import { OneDrivePanel } from './OneDrivePanel.tsx';
+import { CloudPanel } from './CloudPanel.tsx';
 import { parseNotes } from './release-notes.ts';
 
 const POLL_MS = 2_000;
@@ -106,7 +106,7 @@ export function UpdatesSection() {
             {t.backupNow}
           </Button>
         </div>
-        {status.cloud && <OneDrivePanel cloud={status.cloud} onStatus={setStatus} />}
+        {status.cloud && <CloudPanel cloud={status.cloud} onStatus={setStatus} />}
       </Card>
     </>
   );

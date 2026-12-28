@@ -1,11 +1,13 @@
 import { createServer, type Server } from 'node:http';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { backupName, parseBackups } from './backups.ts';
-import { OneDrive, planUpload } from './onedrive.ts';
+import { Cloud, planUpload } from './cloud.ts';
+import { googleDrive } from './google-drive.ts';
+import { oneDrive } from './onedrive.ts';
 
 const day = (number: number) => backupName('daily', new Date(Date.UTC(2026, 0, number, 3)));
 const listed = (names: string[], bytes = 5) =>
@@ -122,17 +124,21 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const path = () => join(directory, 'onedrive.json');
+const path = () => join(directory, 'cloud.json');
 const open = () =>
-  new OneDrive(path(), urls, {
-    list: async () =>
-      parseBackups([...local].map(([name, data]) => `${data.length} ${name}`).join('\n')),
-    read: async (name) => local.get(name) ?? Buffer.alloc(0),
-  });
+  new Cloud(
+    path(),
+    { onedrive: oneDrive(urls), google: googleDrive({ login: '', api: '' }) },
+    {
+      list: async () =>
+        parseBackups([...local].map(([name, data]) => `${data.length} ${name}`).join('\n')),
+      read: async (name) => local.get(name) ?? Buffer.alloc(0),
+    },
+  );
 
 async function connected() {
   const drive = open();
-  await drive.connect('app');
+  await drive.connect({ provider: 'onedrive', clientId: 'app' });
   expect(drive.status()).toMatchObject({ state: 'connecting', code: { userCode: 'ABCD' } });
   signedIn = true;
   await vi.waitFor(() => expect(drive.status().files).toBe(1));
@@ -195,13 +201,29 @@ it('forgets the sign-in when disconnected, also in the middle of connecting', as
   expect(() => readFileSync(path())).toThrow();
   await drive.upload();
   signedIn = false;
-  await drive.connect('app');
+  await drive.connect({ provider: 'onedrive', clientId: 'app' });
   drive.disconnect();
   signedIn = true;
   await new Promise((resolve) => setTimeout(resolve, 60));
   expect(drive.status()).toMatchObject({ state: 'off', code: null, files: 0 });
   expect(files.has(day(1))).toBe(true);
 
-  await expect(drive.connect('other')).rejects.toThrow('unauthorized_client');
+  await expect(drive.connect({ provider: 'onedrive', clientId: 'other' })).rejects.toThrow(
+    'unauthorized_client',
+  );
   expect(drive.status()).toMatchObject({ state: 'off', failed: true });
+});
+
+it('keeps a sign-in from version 0.10', async () => {
+  await connected();
+  const { provider, ...old } = JSON.parse(readFileSync(path(), 'utf8')) as Record<string, unknown>;
+  expect(provider).toBe('onedrive');
+  rmSync(path());
+  const oldPath = join(directory, 'onedrive.json');
+  writeFileSync(oldPath, JSON.stringify(old));
+  local.set(day(2), Buffer.from('second'));
+  const drive = open();
+  await drive.upload();
+  expect(drive.status()).toMatchObject({ provider: 'onedrive', state: 'connected', files: 2 });
+  expect([existsSync(path()), existsSync(oldPath)]).toEqual([true, false]);
 });
