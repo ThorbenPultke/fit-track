@@ -58,13 +58,24 @@ it('says when there is no updater and refuses unknown actions', async () => {
   expect(status.statusCode).toBe(503);
   const unknown = await build().inject({ method: 'POST', url: '/api/updates/restore', headers });
   expect(unknown.statusCode).toBe(400);
-  const connect = (clientId: string) =>
+  const connect = (payload: object) =>
     build().inject({
       method: 'POST',
       url: '/api/updates/cloud-connect',
       headers,
-      payload: { clientId },
+      payload,
     });
-  expect((await connect('x/../update')).statusCode).toBe(400);
-  expect((await connect('12345678-90ab-4cde-8f01-234567890abc')).statusCode).toBe(503);
+  const microsoft = '12345678-90ab-4cde-8f01-234567890abc';
+  const google = '123-abc.apps.googleusercontent.com';
+  const clientSecret = 'GOCSPX-abc_def-123';
+  for (const [payload, code] of [
+    [{ provider: 'onedrive', clientId: microsoft }, 503],
+    [{ provider: 'onedrive', clientId: 'x/../update' }, 400],
+    [{ provider: 'google', clientId: google, clientSecret }, 503],
+    [{ provider: 'google', clientId: microsoft, clientSecret }, 400],
+    [{ provider: 'google', clientId: google, clientSecret: 'not a secret' }, 400],
+    [{ provider: 'dropbox', clientId: microsoft }, 400],
+  ] as const) {
+    expect((await connect(payload)).statusCode).toBe(code);
+  }
 });

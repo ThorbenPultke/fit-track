@@ -1,4 +1,4 @@
-import { updateActions, updateStatusSchema } from '@fit-track/contracts';
+import { cloudConnectSchema, updateActions, updateStatusSchema } from '@fit-track/contracts';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
@@ -13,11 +13,12 @@ const problemSchema = z.object({ code: z.enum(['updater_unavailable', 'updater_b
 export const updateRoutes: FastifyPluginAsyncZod<UpdateOptions> = async (app, { updaterUrl }) => {
   const response = { 200: updateStatusSchema, 409: problemSchema, 503: problemSchema };
 
-  async function ask(path: string, method: 'GET' | 'POST') {
+  async function ask(path: string, method: 'GET' | 'POST', content?: object) {
     if (!updaterUrl) return { status: 503, body: { code: 'updater_unavailable' as const } };
     try {
       const answer = await fetch(updaterUrl + path, {
         method,
+        ...(content && { body: JSON.stringify(content) }),
         signal: AbortSignal.timeout(60_000),
       });
       if (answer.status === 409) return { status: 409, body: { code: 'updater_busy' as const } };
@@ -36,9 +37,9 @@ export const updateRoutes: FastifyPluginAsyncZod<UpdateOptions> = async (app, { 
 
   app.post(
     '/updates/cloud-connect',
-    { schema: { body: z.object({ clientId: z.uuid().toLowerCase() }), response } },
+    { schema: { body: cloudConnectSchema, response } },
     async (request, reply) => {
-      const { status, body } = await ask(`/cloud-connect/${request.body.clientId}`, 'POST');
+      const { status, body } = await ask('/cloud-connect', 'POST', request.body);
       return reply.code(status as 200).send(body as never);
     },
   );

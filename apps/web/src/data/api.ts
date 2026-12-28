@@ -7,6 +7,7 @@ import {
   type Profile,
   type UpdateStatus,
   type updateActions,
+  type CloudConnect,
 } from '@fit-track/contracts';
 import type { SyncTransport } from '@fit-track/sync';
 import { z } from 'zod';
@@ -85,8 +86,8 @@ export async function runUpdateAction(
   return parse(await request(`/updates/${action}`, 'POST', undefined, 60_000), updateStatusSchema);
 }
 
-export async function connectOneDrive(clientId: string): Promise<UpdateStatus> {
-  const response = await request('/updates/cloud-connect', 'POST', { clientId }, 60_000);
+export async function connectCloud(connection: CloudConnect): Promise<UpdateStatus> {
+  const response = await request('/updates/cloud-connect', 'POST', connection, 60_000);
   return parse(response, updateStatusSchema);
 }
 
