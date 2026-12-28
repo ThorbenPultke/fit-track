@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/ThorbenPultke/fit-track/compare/v0.10.0...v0.11.0) (2026-12-28)
+
+
+### Features
+
+* add Google Drive for backups ([#24](https://github.com/ThorbenPultke/fit-track/issues/24)) ([a431591](https://github.com/ThorbenPultke/fit-track/commit/a4315918c25b7c9f379802ba7a29cf07fe8b2bab))
+
 ## [0.10.0](https://github.com/ThorbenPultke/fit-track/compare/v0.9.0...v0.10.0) (2026-12-27)
 
 
