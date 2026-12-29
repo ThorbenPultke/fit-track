@@ -160,7 +160,7 @@ function WorkoutEditor({ workout, entries }: { workout: WorkoutRow; entries: Ent
       {hints?.general.map((hint) => {
         const { title, text } = describeHint(hint, hints.history);
         return (
-          <Card key={hint.kind} className="mt-4 p-4">
+          <Card key={hint.kind} className="proposed mt-4 p-4">
             <p className="font-semibold">{title}</p>
             <p className="text-sm text-muted">{text}</p>
           </Card>

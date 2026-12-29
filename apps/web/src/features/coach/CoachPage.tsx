@@ -80,7 +80,7 @@ function Training({ history }: { history: TrainingHistory }) {
   return (
     <>
       <SectionTitle>{t.hintsTitle}</SectionTitle>
-      <Card className="divide-y divide-line">
+      <Card className={`divide-y divide-line ${hints.length > 0 ? 'proposed' : ''}`}>
         {hints.length === 0 && <p className="p-4 text-muted">{t.noHints}</p>}
         {hints.map((hint) => (
           <HintItem key={hintKey(hint)} hint={hint} history={history} />

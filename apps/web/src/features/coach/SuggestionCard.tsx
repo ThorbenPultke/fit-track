@@ -48,7 +48,7 @@ export function SuggestionCard(props: { suggestion: SuggestionRow; context: Sugg
   }
 
   return (
-    <Card>
+    <Card className="proposed">
       <article aria-label={title} className="p-4">
         <p className="text-sm text-muted">
           {agent} ·{' '}

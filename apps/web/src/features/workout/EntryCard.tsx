@@ -121,7 +121,7 @@ export function EntryCard(props: {
             </p>
           )}
           {hint && hints && !exercise?.hintsOff && (
-            <p className="flex items-start gap-1.5 pt-1 text-sm">
+            <p className="proposed mt-2 flex items-start gap-1.5 rounded-2xl px-3 py-2 text-sm">
               <Sparkles aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
               <span>
                 <span className="font-semibold">{describeHint(hint, hints.history).title}</span>
