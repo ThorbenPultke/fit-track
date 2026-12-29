@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/ThorbenPultke/fit-track/compare/v0.11.0...v0.12.0) (2026-12-29)
+
+
+### Features
+
+* delete a profile ([#26](https://github.com/ThorbenPultke/fit-track/issues/26)) ([d66b970](https://github.com/ThorbenPultke/fit-track/commit/d66b970fda9d679ef9d360ba8ecb4062b8f4c3cf))
+
 ## [0.11.0](https://github.com/ThorbenPultke/fit-track/compare/v0.10.0...v0.11.0) (2026-12-28)
 
 
