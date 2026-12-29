@@ -1,5 +1,5 @@
 import { profileInputSchema, profileSchema } from '@fit-track/contracts';
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Database } from '../../db/database.ts';
@@ -29,6 +29,16 @@ export const profileRoutes: FastifyPluginAsyncZod<{ db: Database }> = async (app
         .values(profile)
         .onConflictDoUpdate({ target: profiles.id, set: { name: profile.name } });
       return profile;
+    },
+  );
+
+  /** Also deletes everything in the profile. Repeating it is fine. */
+  app.delete(
+    '/profiles/:id',
+    { schema: { params: z.object({ id: z.uuid() }), response: { 204: z.undefined() } } },
+    async (request, reply) => {
+      await db.delete(profiles).where(eq(profiles.id, request.params.id));
+      return reply.code(204).send();
     },
   );
 };

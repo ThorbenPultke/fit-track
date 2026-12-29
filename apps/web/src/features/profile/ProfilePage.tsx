@@ -8,6 +8,7 @@ import { isIPhoneBrowser } from '../../data/device.ts';
 import { changeSettings, useSettings } from '../../data/settings.ts';
 import { useI18n } from '../../i18n.ts';
 import { useSession } from '../../session.tsx';
+import { DeleteProfile, useProfileDeleted } from './DeleteProfile.tsx';
 import { UpdatesSection } from './UpdatesSection.tsx';
 import { useSyncText } from './use-sync-text.ts';
 
@@ -15,6 +16,7 @@ export function ProfilePage() {
   const { t, locale } = useI18n();
   const { store, sync, setProfile } = useSession();
   const { text } = useSyncText();
+  const deleted = useProfileDeleted();
   const meta = useLiveQuery(() => store.db.meta.get('meta'), [store]);
   const version = useServerVersion();
   const lastSynced = meta?.lastSyncedAt
@@ -27,7 +29,8 @@ export function ProfilePage() {
 
   return (
     <Page title={t.profile}>
-      <RenameForm />
+      {/* Saving a name would create the deleted profile again, but without its data. */}
+      {!deleted && <RenameForm />}
       <Card className="mt-6 divide-y divide-line">
         <Link to="/exercises" className="flex min-h-14 items-center justify-between px-4">
           {t.exercises}
@@ -50,10 +53,16 @@ export function ProfilePage() {
           {t.syncNow}
         </Button>
       </Card>
-      <Card className="mt-6">
-        <Button variant="plain" className="w-full text-left" onClick={() => setProfile(null)}>
-          {t.switchProfile}
-        </Button>
+      <Card className="mt-6 divide-y divide-line">
+        <div>
+          {' '}
+          <Button variant="plain" className="w-full text-left" onClick={() => setProfile(null)}>
+            {t.switchProfile}
+          </Button>
+        </div>
+        <div>
+          <DeleteProfile />
+        </div>
       </Card>
       <UpdatesSection />
       {version && <p className="p-4 text-center text-sm text-muted">Fit-Track {version}</p>}

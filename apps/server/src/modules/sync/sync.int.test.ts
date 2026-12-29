@@ -250,6 +250,37 @@ it.each([1, 2, 3, 4, 5, 6])(
   },
 );
 
+it('deletes a profile with its data, and no device brings it back', async () => {
+  const [profileId, otherId] = [await createProfile(), await createProfile()];
+  const [phone, other] = [device(), device()];
+  phone.write('workouts', randomUUID(), emptyWorkout);
+  other.write('workouts', randomUUID(), emptyWorkout);
+  await synchronize(phone, transport(profileId));
+  await synchronize(other, transport(otherId));
+
+  const remove = () =>
+    app.inject({
+      method: 'DELETE',
+      url: `/api/profiles/${profileId}`,
+      headers: { host: 'localhost' },
+    });
+  expect((await remove()).statusCode).toBe(204);
+  expect((await remove()).statusCode).toBe(204);
+  const left = (id: string) =>
+    database.db.select().from(workouts).where(eq(workouts.profileId, id));
+  expect([(await left(profileId)).length, (await left(otherId)).length]).toEqual([0, 1]);
+
+  // Both a device that knows the profile and one that opens it for the first time.
+  const { epoch, cursor } = await phone.readState();
+  for (const state of [
+    { epoch, cursor },
+    { epoch: null, cursor: 0 },
+  ]) {
+    const response = await post(profileId, { protocol: 1, ...state, mutations: [] });
+    expect([response.statusCode, response.json()]).toEqual([404, { code: 'profile_not_found' }]);
+  }
+});
+
 it('recovers completely when the server database was lost', async () => {
   const profileId = await createProfile();
   const phone = device();
