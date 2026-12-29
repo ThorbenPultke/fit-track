@@ -30,6 +30,15 @@ const en = {
   create: 'Create',
   save: 'Save',
   switchProfile: 'Switch profile',
+  deleteProfile: 'Delete profile',
+  deleteProfileTitle: (name: string) => `Delete “${name}”?`,
+  deleteProfileHint: (workouts: number) =>
+    `${workouts === 1 ? '1 workout' : `${workouts} workouts`} and all exercises and plans of this profile are deleted, for everyone and on all devices. This cannot be undone in the app.`,
+  deleteProfileNow: 'Delete for good',
+  profileDeleted: 'This profile was deleted on another device',
+  removeProfile: 'Remove from this device',
+  removeProfileHint:
+    'The profile was deleted on another device. What is still stored here is removed too, including changes that were not synced.',
   noServer: 'The server is not reachable.',
   noServerHint:
     'Creating or adding a profile needs a connection once. After that, everything works offline.',
@@ -360,6 +369,15 @@ const de: Messages = {
   create: 'Anlegen',
   save: 'Speichern',
   switchProfile: 'Profil wechseln',
+  deleteProfile: 'Profil löschen',
+  deleteProfileTitle: (name) => `„${name}“ löschen?`,
+  deleteProfileHint: (workouts) =>
+    `${workouts === 1 ? '1 Training' : `${workouts} Trainings`} und alle Übungen und Pläne dieses Profils werden gelöscht, für alle und auf allen Geräten. Das lässt sich in der App nicht rückgängig machen.`,
+  deleteProfileNow: 'Endgültig löschen',
+  profileDeleted: 'Dieses Profil wurde auf einem anderen Gerät gelöscht',
+  removeProfile: 'Von diesem Gerät entfernen',
+  removeProfileHint:
+    'Das Profil wurde auf einem anderen Gerät gelöscht. Auch was hier noch gespeichert ist, wird entfernt, samt Änderungen, die nicht synchronisiert wurden.',
   noServer: 'Der Server ist nicht erreichbar.',
   noServerHint:
     'Ein Profil anzulegen oder hinzuzufügen braucht einmal eine Verbindung. Danach geht alles offline.',

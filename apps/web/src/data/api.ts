@@ -1,4 +1,5 @@
 import {
+  apiErrorSchema,
   epochChangedSchema,
   healthSchema,
   profileSchema,
@@ -12,7 +13,8 @@ import {
 import type { SyncTransport } from '@fit-track/sync';
 import { z } from 'zod';
 
-export type ApiProblem = 'offline' | 'server_error' | 'host_not_allowed' | 'outdated';
+export type ApiProblem =
+  'offline' | 'server_error' | 'host_not_allowed' | 'outdated' | 'profile_deleted';
 
 export class ApiError extends Error {
   readonly problem: ApiProblem;
@@ -71,6 +73,11 @@ export async function saveProfile(profile: Profile): Promise<Profile> {
   return parse(response, profileSchema);
 }
 
+export async function deleteProfile(id: string): Promise<void> {
+  const response = await request(`/profiles/${id}`, 'DELETE');
+  if (!response.ok) throw new ApiError(problemOf(response));
+}
+
 export async function fetchVersion(): Promise<string> {
   return (await parse(await request('/health'), healthSchema)).version;
 }
@@ -98,6 +105,11 @@ export function createTransport(profile: Profile): SyncTransport {
       if (response.status === 409) {
         const { epoch } = epochChangedSchema.parse(await response.json());
         return { kind: 'epoch_changed', epoch };
+      }
+      if (response.status === 404) {
+        const answer = apiErrorSchema.safeParse(await response.json().catch(() => null));
+        const deleted = answer.data?.code === 'profile_not_found';
+        throw new ApiError(deleted ? 'profile_deleted' : 'server_error');
       }
       return { kind: 'ok', response: await parse(response, syncResponseSchema) };
     },

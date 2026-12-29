@@ -13,6 +13,7 @@ export function useSyncText(): { text: string; tone: 'good' | 'waiting' | 'bad' 
 
   if (problem === 'outdated') return { text: t.outdated, tone: 'bad' };
   if (problem === 'host_not_allowed') return { text: t.hostNotAllowed, tone: 'bad' };
+  if (problem === 'profile_deleted') return { text: t.profileDeleted, tone: 'bad' };
   if (problem === 'server_error') return { text: t.serverError + waiting, tone: 'bad' };
   if (problem === 'offline') return { text: t.offline + waiting, tone: 'waiting' };
   // Until both are known, something may still be missing on either side.
