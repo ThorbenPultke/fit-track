@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.0](https://github.com/ThorbenPultke/fit-track/compare/v0.12.0...v1.0.0) (2026-12-29)
+
+
+### Features
+
+* add a coach with hints, an MCP server and suggestions ([6b2d002](https://github.com/ThorbenPultke/fit-track/commit/6b2d0022a6027174f2dfefae5808c4995d870f2a))
+* add a coach with hints, an MCP server and suggestions ([#28](https://github.com/ThorbenPultke/fit-track/issues/28)) ([6b2d002](https://github.com/ThorbenPultke/fit-track/commit/6b2d0022a6027174f2dfefae5808c4995d870f2a))
+
 ## [0.12.0](https://github.com/ThorbenPultke/fit-track/compare/v0.11.0...v0.12.0) (2026-12-29)
 
 
