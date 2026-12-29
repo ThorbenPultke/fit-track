@@ -33,6 +33,26 @@ Profile → Import workouts reads a CSV file with one row per set, for example f
 or Hevy. Columns, units and exercises can be corrected in a preview. Importing a file again, or a
 newer export of the same app, only adds workouts that are missing.
 
+## Coach
+
+The Coach tab shows hints from fixed, research-based rules, for example when to add weight, and the
+sets per week. They need no AI and work offline. [Rules and sources](docs/coach.md)
+
+<img src="docs/images/coach-hints.png" width="260" alt="Hints and sets per week">
+<img src="docs/images/coach-exercises.png" width="260" alt="Suggestion to sort exercises">
+<img src="docs/images/coach-plan.png" width="260" alt="Suggestion for a plan">
+
+### Connect an AI agent
+
+Any AI app that supports MCP over HTTP and runs in your network can read one profile and make
+suggestions. You accept or reject them in the Coach tab.
+
+1. In Coach → AI agents, enter a name and choose "Connect".
+2. Add the address and the token to the app. Many apps accept the configuration shown there.
+
+What the agent reads, including notes, goes to the provider of its AI model. To lock an agent out,
+remove it on the same page.
+
 ## Updates and backups
 
 Profile → Updates and backups shows new releases. "Update" makes a backup, installs the release and

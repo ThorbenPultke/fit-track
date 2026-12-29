@@ -1,10 +1,15 @@
 import {
+  agentSchema,
   apiErrorSchema,
   epochChangedSchema,
   healthSchema,
+  newAgentSchema,
   profileSchema,
   syncResponseSchema,
   updateStatusSchema,
+  type Agent,
+  type AgentInput,
+  type NewAgent,
   type Profile,
   type UpdateStatus,
   type updateActions,
@@ -75,6 +80,19 @@ export async function saveProfile(profile: Profile): Promise<Profile> {
 
 export async function deleteProfile(id: string): Promise<void> {
   const response = await request(`/profiles/${id}`, 'DELETE');
+  if (!response.ok) throw new ApiError(problemOf(response));
+}
+
+export async function fetchAgents(profileId: string): Promise<Agent[]> {
+  return parse(await request(`/profiles/${profileId}/agents`), z.array(agentSchema));
+}
+
+export async function createAgent(profileId: string, agent: AgentInput): Promise<NewAgent> {
+  return parse(await request(`/profiles/${profileId}/agents`, 'POST', agent), newAgentSchema);
+}
+
+export async function deleteAgent(profileId: string, id: string): Promise<void> {
+  const response = await request(`/profiles/${profileId}/agents/${id}`, 'DELETE');
   if (!response.ok) throw new ApiError(problemOf(response));
 }
 

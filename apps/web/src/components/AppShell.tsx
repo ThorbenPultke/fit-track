@@ -1,8 +1,10 @@
 import { Link, Outlet } from '@tanstack/react-router';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { BarChart3, ClipboardList, NotebookText, Sparkles, UserRound } from 'lucide-react';
 import { WorkoutBar } from '../features/workout/WorkoutBar.tsx';
 import { useSettings } from '../data/settings.ts';
 import { useI18n } from '../i18n.ts';
+import { useSession } from '../session.tsx';
 import { SyncIndicator } from './SyncIndicator.tsx';
 
 const tabs = [
@@ -16,6 +18,17 @@ const tabs = [
 export function AppShell() {
   const { t } = useI18n();
   const { showCoach } = useSettings();
+  const { store } = useSession();
+  const pending = useLiveQuery(
+    () =>
+      store.db.suggestions
+        .where('fields.status')
+        .equals('pending')
+        .filter(({ fields }) => fields.deletedAt === null)
+        .count(),
+    [store],
+    0,
+  );
   const visible = tabs.filter(({ to }) => to !== '/coach' || showCoach);
   return (
     <div className="min-h-dvh md:pl-56">
@@ -33,7 +46,17 @@ export function AppShell() {
                 activeOptions={{ exact: true }}
                 className="flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted aria-[current=page]:text-accent md:min-h-11 md:flex-row md:justify-start md:gap-3 md:rounded-xl md:px-3 md:text-base md:aria-[current=page]:bg-canvas"
               >
-                <Icon aria-hidden className="size-6 md:size-5" />
+                <span className="relative">
+                  <Icon aria-hidden className="size-6 md:size-5" />
+                  {to === '/coach' && pending > 0 && (
+                    <span
+                      aria-label={t.pendingSuggestions(pending)}
+                      className="absolute -top-1.5 -right-2.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-on-accent"
+                    >
+                      {pending}
+                    </span>
+                  )}
+                </span>
                 {t[label]}
               </Link>
             </li>

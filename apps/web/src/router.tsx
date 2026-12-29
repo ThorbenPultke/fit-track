@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
 import { AppShell } from './components/AppShell.tsx';
-import { ComingLater } from './features/ComingLater.tsx';
+import { AgentsPage } from './features/coach/AgentsPage.tsx';
+import { CoachPage } from './features/coach/CoachPage.tsx';
 import { CalendarPage } from './features/diary/CalendarPage.tsx';
 import { DiaryPage } from './features/diary/DiaryPage.tsx';
 import { ExercisesPage } from './features/exercises/ExercisesPage.tsx';
@@ -13,7 +14,6 @@ import { ExerciseStatisticsPage } from './features/statistics/ExerciseStatistics
 import { StatisticsPage } from './features/statistics/StatisticsPage.tsx';
 import { RecapPage } from './features/recap/RecapPage.tsx';
 import { WorkoutPage } from './features/workout/WorkoutPage.tsx';
-import { useI18n } from './i18n.ts';
 
 const root = createRootRoute({ component: AppShell });
 const parent = { getParentRoute: () => root };
@@ -31,6 +31,7 @@ const routeTree = root.addChildren([
   createRoute({ ...parent, path: '/statistics/categories/$id', component: CategoryStatisticsPage }),
   createRoute({ ...parent, path: '/recap', component: RecapPage }),
   createRoute({ ...parent, path: '/coach', component: CoachPage }),
+  createRoute({ ...parent, path: '/agents', component: AgentsPage }),
   createRoute({ ...parent, path: '/profile', component: ProfilePage }),
 ]);
 
@@ -40,9 +41,4 @@ declare module '@tanstack/react-router' {
   interface Register {
     router: typeof router;
   }
-}
-
-function CoachPage() {
-  const { t } = useI18n();
-  return <ComingLater title={t.coach} text={t.coachLater} />;
 }

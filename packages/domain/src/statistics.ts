@@ -11,6 +11,8 @@ export interface PerformedExercise {
   exerciseId: string;
   categoryId: string | null;
   loadMode: ExerciseFields['loadMode'];
+  /** For example "8–12 reps", as it was in the workout. */
+  target?: string | null;
   /** Completed sets only. */
   sets: PerformedSet[];
 }

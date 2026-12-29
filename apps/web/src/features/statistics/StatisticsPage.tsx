@@ -42,7 +42,7 @@ export function StatisticsPage() {
           <SectionTitle>{t.categories}</SectionTitle>
           <ShareList
             shares={shares(slice.workouts, 'categoryId')}
-            nameOf={(id) => (id && history.categories.get(id)) || t.noCategory}
+            nameOf={(id) => (id && history.categories.get(id)?.name) || t.noCategory}
             linkTo="category"
           />
           <SectionTitle>{t.exercises}</SectionTitle>

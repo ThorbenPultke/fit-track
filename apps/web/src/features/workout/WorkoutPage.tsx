@@ -18,6 +18,8 @@ import {
 import { planFromWorkout } from '../../data/plans.ts';
 import { useI18n } from '../../i18n.ts';
 import { useSession } from '../../session.tsx';
+import { useHintText } from '../coach/use-hint-text.ts';
+import { useWorkoutHints } from '../coach/use-workout-hints.ts';
 import { DiaryList } from '../diary/DiaryList.tsx';
 import { ExercisePicker } from '../exercises/ExercisePicker.tsx';
 import { EntryCard } from './EntryCard.tsx';
@@ -109,6 +111,9 @@ function WorkoutEditor({ workout, entries }: { workout: WorkoutRow; entries: Ent
     if (weight !== undefined) update({ bodyWeight: weight });
   });
 
+  const hints = useWorkoutHints(running);
+  const describeHint = useHintText();
+
   function stopTimer() {
     if (restTimer.get()?.workoutId === id) restTimer.stop();
   }
@@ -152,12 +157,22 @@ function WorkoutEditor({ workout, entries }: { workout: WorkoutRow; entries: Ent
         className="w-full bg-transparent px-1 text-3xl font-bold tracking-tight placeholder:text-muted"
         {...name}
       />
+      {hints?.general.map((hint) => {
+        const { title, text } = describeHint(hint, hints.history);
+        return (
+          <Card key={hint.kind} className="mt-4 p-4">
+            <p className="font-semibold">{title}</p>
+            <p className="text-sm text-muted">{text}</p>
+          </Card>
+        );
+      })}
       {entries.map((entry) => (
         <EntryCard
           key={entry.row.id}
           entry={entry}
           entries={entries}
           workout={{ id, startedAt: fields.startedAt, running }}
+          hints={hints}
         />
       ))}
       <button

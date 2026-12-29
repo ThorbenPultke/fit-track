@@ -3,12 +3,14 @@ import { useSyncExternalStore } from 'react';
 /** Settings of this device. They are about the look, so they are not synced. */
 export interface Settings {
   showCoach: boolean;
+  /** Shows hints from the rules of the Coach. */
+  showHints: boolean;
   /** Shows the yearly recap outside of December, too. */
   previewRecap: boolean;
 }
 
 const STORAGE_KEY = 'fit-track-settings';
-const defaults: Settings = { showCoach: true, previewRecap: false };
+const defaults: Settings = { showCoach: true, showHints: true, previewRecap: false };
 const listeners = new Set<() => void>();
 
 function read(): Settings {

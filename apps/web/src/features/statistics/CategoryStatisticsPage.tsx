@@ -23,7 +23,7 @@ export function CategoryStatisticsPage() {
   const all = onlyExercises(history.workouts, ({ categoryId }) => (categoryId ?? 'none') === id);
   const slice = sliceOf(all, range, today);
   return (
-    <Page title={history.categories.get(id) ?? t.noCategory}>
+    <Page title={history.categories.get(id)?.name ?? t.noCategory}>
       <BackToStatistics />
       <Choices
         label={t.period}

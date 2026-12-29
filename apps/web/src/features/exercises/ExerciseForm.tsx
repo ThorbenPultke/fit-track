@@ -1,7 +1,7 @@
 import { formatClock, presetNames, presetOf, trackingOf, type Preset } from '@fit-track/domain';
 import { useId, useState, type ReactNode } from 'react';
 import { Sheet } from '../../components/Sheet.tsx';
-import { Button, Card } from '../../components/ui.tsx';
+import { Button, Card, Switch } from '../../components/ui.tsx';
 import { change } from '../../data/local-store.ts';
 import { DEFAULT_REST_SECONDS } from '../../data/rest-timer.ts';
 import { useI18n } from '../../i18n.ts';
@@ -33,6 +33,7 @@ export function ExerciseForm(props: {
   );
   const [rest, setRest] = useState(fields?.restSeconds?.toString() ?? '');
   const [note, setNote] = useState(fields?.note ?? '');
+  const [hints, setHints] = useState(!fields?.hintsOff);
   const canSave = name.trim() !== '' && (categoryId !== NEW_CATEGORY || categoryName.trim() !== '');
   const selected =
     categories.some((category) => category.id === categoryId) || categoryId === NEW_CATEGORY
@@ -51,6 +52,8 @@ export function ExerciseForm(props: {
       categoryId: isNew ? newCategoryId : categoryId || null,
       restSeconds: rest === '' ? null : Number(rest),
       note: note.trim(),
+      // Left out while it is still unset, so that saving other fields does not touch it.
+      ...(hints === Boolean(fields?.hintsOff) && { hintsOff: !hints }),
       ...(preset && trackingOf(preset)),
     };
     // Only real changes, so that edits made on another device meanwhile are kept.
@@ -178,6 +181,9 @@ export function ExerciseForm(props: {
               />
             )}
           </Field>
+          <div className="-mx-4">
+            <Switch label={t.exerciseHints} checked={hints} onChange={setHints} />
+          </div>
         </Card>
       </form>
       {onDelete && (

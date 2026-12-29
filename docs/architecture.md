@@ -54,11 +54,11 @@ Considered and rejected:
 ```text
 apps/
   web/         React PWA
-  server/      Fastify API: modules/{profiles,sync,system,updates}
+  server/      Fastify API: modules/{agents,mcp,profiles,sync,system,updates}
   updater/     the only component with Docker access
   mobile/      Capacitor shell (later)
 packages/
-  domain/      pure logic: metrics, volume, 1RM, records, statistics, recap
+  domain/      pure logic: metrics, volume, 1RM, records, statistics, recap, hints
   contracts/   Zod schemas and API types
   sync/        sync engine with storage and transport interfaces
   importers/   CSV parsing and mapping
@@ -88,6 +88,7 @@ erDiagram
 - **Plan:** name, note, and where prefilled values come from (latest workout or plan targets). Each plan exercise has a set count, a target such as "8–10 reps", and a note.
 - **Workout:** name, start, end, body weight, note. It is a copy of the plan, so editing a plan never changes history.
 - **Set:** typed value columns, note, kind (warm-up, working, drop) and `completedAt`. Prefilled but unconfirmed sets never count in statistics.
+- **Suggestion:** title, reason, the proposed changes, and the decision of the user. An **agent** belongs to one profile and is not synced.
 - **Units:** stored as grams, metres and seconds; shown as kg and km.
 - **Changing an exercise type** hides fields that no longer apply but never deletes recorded values.
 - **Ownership:** exercises belong to a profile. A profile without exercises gets a starter catalogue in the device's language. Its row ids are derived from the profile, and its clocks are older than any real edit, so several devices can add it without duplicates or overwritten changes.
@@ -167,6 +168,6 @@ flowchart TD
 
 A private GitHub repository also works, but the updater then needs a read-only token.
 
-## 7. AI Coach, later
+## 7. AI Coach
 
-Version 1 contains only the tab and an honest "coming later" page. The intended design is an MCP server over the same domain modules, with a token per agent, read-only access to one profile, and **suggestions** the user accepts or rejects. An agent never edits plans directly. A cloud-hosted model would send training data outside the network, so this will be opt-in.
+Rules in `packages/domain` turn the history into hints, on the device and offline. An MCP server in the API answers questions of AI agents with the same rules and statistics, with a token per agent and read-only access to one profile. It can only add rows to the synced table of **suggestions**. The user's devices apply them as ordinary edits, after the user has accepted them. An agent never edits anything directly. Rules, sources and tools are described in [coach.md](coach.md).
