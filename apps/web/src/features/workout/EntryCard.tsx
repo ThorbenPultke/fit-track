@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import type { SetFields } from '@fit-track/contracts';
 import { supersetLinks, valuesOf } from '@fit-track/domain';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Check, Ellipsis, Plus } from 'lucide-react';
+import { Check, Ellipsis, Plus, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { Sheet } from '../../components/Sheet.tsx';
 import { useToast } from '../../components/toast.tsx';
@@ -15,6 +15,8 @@ import { useI18n } from '../../i18n.ts';
 import { useSession } from '../../session.tsx';
 import { ArrangeButtons } from '../../components/ArrangeButtons.tsx';
 import { ExerciseForm } from '../exercises/ExerciseForm.tsx';
+import { useHintText } from '../coach/use-hint-text.ts';
+import type { WorkoutHints } from '../coach/use-workout-hints.ts';
 import { SetSheet } from './SetSheet.tsx';
 
 const fallback = { metrics: ['weight', 'reps'], loadMode: 'external' } as const;
@@ -24,8 +26,9 @@ export function EntryCard(props: {
   /** All exercises of the workout in order. */
   entries: Entry[];
   workout: { id: string; startedAt: string; running: boolean };
+  hints: WorkoutHints | null;
 }) {
-  const { entry, entries, workout } = props;
+  const { entry, entries, workout, hints } = props;
   const i18n = useI18n();
   const { t, locale } = i18n;
   const { store } = useSession();
@@ -44,6 +47,9 @@ export function EntryCard(props: {
     () => lastPerformance(store, exerciseId, { id: workout.id, startedAt: workout.startedAt }),
     [store, exerciseId, workout.id, workout.startedAt],
   );
+
+  const hint = hints?.byExercise.get(exerciseId);
+  const describeHint = useHintText();
 
   const update = (set: SetRow, fields: Partial<SetFields>) =>
     void store.update('sets', set.id, fields);
@@ -112,6 +118,15 @@ export function EntryCard(props: {
                 }),
               )}
               : {last.sets.map((set) => formatSet(set.fields, tracking, i18n)).join(', ')}
+            </p>
+          )}
+          {hint && hints && !exercise?.hintsOff && (
+            <p className="proposed mt-2 flex items-start gap-1.5 rounded-2xl px-3 py-2 text-sm">
+              <Sparkles aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
+              <span>
+                <span className="font-semibold">{describeHint(hint, hints.history).title}</span>
+                <span className="text-muted"> {describeHint(hint, hints.history).text}</span>
+              </span>
             </p>
           )}
           {exercise?.note && <Note text={exercise.note} />}

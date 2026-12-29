@@ -1,7 +1,8 @@
-import type { LoadMode, Metric, Prefill, SetKind } from '@fit-track/contracts';
+import type { LoadMode, Metric, Prefill, SetKind, SuggestionFields } from '@fit-track/contracts';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   customType,
   doublePrecision,
@@ -70,7 +71,7 @@ export const workouts = pgTable(
 
 export const categories = pgTable(
   'categories',
-  { ...syncColumns(), name: text().notNull() },
+  { ...syncColumns(), name: text().notNull(), focus: boolean() },
   (table) => [index('categories_profile_rev').on(table.profileId, table.rev)],
 );
 
@@ -84,6 +85,7 @@ export const exercises = pgTable(
     loadMode: text('load_mode').$type<LoadMode>().notNull(),
     note: text().notNull(),
     restSeconds: integer('rest_seconds'),
+    hintsOff: boolean('hints_off'),
   },
   (table) => [index('exercises_profile_rev').on(table.profileId, table.rev)],
 );
@@ -151,4 +153,42 @@ export const planExercises = pgTable(
     ...valueColumns(),
   },
   (table) => [index('plan_exercises_profile_rev').on(table.profileId, table.rev)],
+);
+
+/** What an agent proposes. Only the user's devices apply it, after the user has accepted it. */
+export const suggestions = pgTable(
+  'suggestions',
+  {
+    ...syncColumns(),
+    title: text().notNull(),
+    reason: text().notNull(),
+    agent: text().notNull(),
+    changes: jsonb().$type<SuggestionFields['changes']>().notNull(),
+    status: text().$type<SuggestionFields['status']>().notNull(),
+    skipped: jsonb().$type<number[]>().notNull(),
+    answer: text().notNull(),
+    createdAt: instant('created_at').notNull(),
+    decidedAt: instant('decided_at'),
+  },
+  (table) => [index('suggestions_profile_rev').on(table.profileId, table.rev)],
+);
+
+/** An AI agent that may read one profile and make suggestions. Not synced. */
+export const agents = pgTable(
+  'agents',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    timeZone: text('time_zone').notNull(),
+    /** SHA-256 of the token. The token itself is not stored. */
+    tokenHash: text('token_hash').notNull().unique(),
+    createdAt: instant('created_at')
+      .notNull()
+      .default(sql`now()`),
+    lastUsedAt: instant('last_used_at'),
+  },
+  (table) => [index('agents_profile').on(table.profileId)],
 );

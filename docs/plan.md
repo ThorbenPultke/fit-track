@@ -61,7 +61,10 @@ Each milestone ends with something that runs and can be tried.
 8. **Yearly recap and Coach placeholder.** Includes a preview switch, so testing does not depend on December.
    _Done when_ the recap appears and disappears on the correct dates in the time zone of the device.
 
-Later: Capacitor iOS and Android apps, then the AI Coach. Installing an iOS app permanently on your own phone normally needs a paid Apple Developer account; free signing expires after a few days.
+9. **AI Coach.** Hints from fixed rules, an MCP server for any AI agent, and suggestions to accept or reject. See [coach.md](coach.md).
+   _Done when_ an agent can read the training, and its suggestions are decided in the app.
+
+Later: Capacitor iOS and Android apps. Installing an iOS app permanently on your own phone normally needs a paid Apple Developer account; free signing expires after a few days.
 
 **Testing:** unit tests for domain logic, randomised multi-device tests proving that sync converges, API tests against real PostgreSQL, and browser tests with the network switched off.
 

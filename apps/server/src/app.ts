@@ -2,6 +2,8 @@ import Fastify, { type FastifyServerOptions } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import type { Database } from './db/database.ts';
 import { guardHosts } from './host-guard.ts';
+import { agentRoutes } from './modules/agents/routes.ts';
+import { mcpRoutes } from './modules/mcp/routes.ts';
 import { profileRoutes } from './modules/profiles/routes.ts';
 import { syncRoutes } from './modules/sync/routes.ts';
 import { updateRoutes, type UpdateOptions } from './modules/updates/routes.ts';
@@ -25,6 +27,8 @@ export function buildApp(options: AppOptions, serverOptions: FastifyServerOption
   app.register(systemRoutes, { prefix: '/api', ...system });
   app.register(profileRoutes, { prefix: '/api', db });
   app.register(syncRoutes, { prefix: '/api', db });
+  app.register(agentRoutes, { prefix: '/api', db });
+  app.register(mcpRoutes, { prefix: '/api', db, version: options.version });
   app.register(updateRoutes, { prefix: '/api', updaterUrl });
   return app;
 }

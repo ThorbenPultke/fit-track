@@ -59,6 +59,7 @@ class ProfileDatabase extends Dexie {
   declare sets: Table<LocalRow<'sets'>, string>;
   declare plans: Table<LocalRow<'plans'>, string>;
   declare planExercises: Table<LocalRow<'planExercises'>, string>;
+  declare suggestions: Table<LocalRow<'suggestions'>, string>;
   declare outbox: Table<OutboxEntry, number>;
   declare rejected: Table<RejectedChange, string>;
   declare meta: Table<Meta, string>;
@@ -84,6 +85,7 @@ class ProfileDatabase extends Dexie {
       })
       .upgrade(fetchAgain);
     this.version(3).stores({ plans: 'id', planExercises: 'id, fields.planId' }).upgrade(fetchAgain);
+    this.version(4).stores({ suggestions: 'id, fields.status' }).upgrade(fetchAgain);
   }
 }
 

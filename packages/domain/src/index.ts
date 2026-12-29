@@ -8,3 +8,5 @@ export * from './periods.ts';
 export * from './records.ts';
 export * from './statistics.ts';
 export * from './recap.ts';
+export * from './history.ts';
+export * from './hints.ts';

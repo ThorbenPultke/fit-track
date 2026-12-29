@@ -11,6 +11,11 @@
 		reverse_proxy api:3000
 	}
 
+	# AI agents look here for sign-in methods. The app page would confuse them.
+	handle /.well-known/* {
+		respond 404
+	}
+
 	handle /assets/* {
 		root * /srv
 		header Cache-Control "public, max-age=31536000, immutable"

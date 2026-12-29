@@ -1,14 +1,16 @@
+import { randomUUID } from 'node:crypto';
 import {
   SYNC_PAGE_SIZE,
   isSyncTable,
   syncTables,
   type Mutation,
   type RowDelta,
+  type SyncFields,
   type SyncRequest,
   type SyncResponse,
   type SyncTableName,
 } from '@fit-track/contracts';
-import { mergeFields } from '@fit-track/sync';
+import { mergeFields, nextClock } from '@fit-track/sync';
 import { and, asc, eq, getTableColumns, gt, inArray, sql } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Database } from '../../db/database.ts';
@@ -20,6 +22,7 @@ import {
   profiles,
   serverMeta,
   sets,
+  suggestions,
   workoutExercises,
   workouts,
 } from '../../db/schema.ts';
@@ -36,6 +39,7 @@ const tables: Record<SyncTableName, SyncedTable> = {
   sets,
   plans,
   planExercises,
+  suggestions,
 };
 
 export type SyncResult =
@@ -70,6 +74,30 @@ export function synchronizeProfile(
     const changes = await readChanges(tx, profileId, request.cursor);
     return { kind: 'ok', response: { epoch, rejected, ...changes } };
   });
+}
+
+/** Adds a row on behalf of the server. It reaches the devices with their next sync. */
+export async function createRow<T extends SyncTableName>(
+  db: Database,
+  profileId: string,
+  table: T,
+  fields: SyncFields<T>,
+): Promise<string> {
+  const clock = nextClock(null, Date.now(), randomUUID().slice(0, 8));
+  const clocks = Object.fromEntries(Object.keys(fields).map((name) => [name, clock]));
+  const mutation = { id: randomUUID(), table, rowId: randomUUID(), fields, clocks };
+  await db.transaction(async (tx) => {
+    const [profile] = await tx
+      .select()
+      .from(profiles)
+      .where(eq(profiles.id, profileId))
+      .for('update');
+    if (!profile) throw new Error('The profile no longer exists.');
+    const { rejected, rev } = await applyMutations(tx, profileId, [mutation], profile.rev);
+    if (rejected[0]) throw new Error(`The database refused the values: ${rejected[0].reason}`);
+    await tx.update(profiles).set({ rev }).where(eq(profiles.id, profileId));
+  });
+  return mutation.rowId;
 }
 
 interface PendingRow {

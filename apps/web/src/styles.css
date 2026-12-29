@@ -26,6 +26,15 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Marks what an AI agent or a rule proposes, as opposed to what the user has entered. */
+.proposed {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--color-surface), var(--color-surface)) padding-box,
+    linear-gradient(120deg, #ff5f6d, #ff9f43, #f7d443, #2ecc91, #2fa8ff, #8b6cff, #f45fc4)
+      border-box;
+}
+
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;

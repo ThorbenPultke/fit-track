@@ -40,6 +40,10 @@ export function ProfilePage() {
           {t.importData}
           <ChevronRight aria-hidden className="size-5 text-muted" />
         </Link>
+        <Link to="/agents" className="flex min-h-14 items-center justify-between px-4">
+          {t.agents}
+          <ChevronRight aria-hidden className="size-5 text-muted" />
+        </Link>
       </Card>
       <SettingsCard />
       {isIPhoneBrowser() && <InstallHint />}
@@ -81,6 +85,12 @@ function SettingsCard() {
           label={t.showCoach}
           checked={settings.showCoach}
           onChange={(showCoach) => changeSettings({ showCoach })}
+        />
+        <Switch
+          label={t.showHints}
+          hint={t.showHintsHint}
+          checked={settings.showHints}
+          onChange={(showHints) => changeSettings({ showHints })}
         />
         <Switch
           label={t.previewRecap}
